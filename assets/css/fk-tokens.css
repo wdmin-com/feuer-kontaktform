@@ -1,0 +1,161 @@
+/*
+ * Feuer-Kontaktform design tokens — the single source for colour, type, spacing,
+ * radius, shadow and motion. Every other stylesheet reads these variables.
+ *
+ * Direction (decided 2026-12): the admin follows the native WordPress look.
+ * The accent comes from the user's admin colour scheme (--wp-admin-theme-color),
+ * neutrals and signal colours match WordPress core. The public contact form keeps
+ * the Feuerwehr brand red (see "Frontend brand" below).
+ *
+ * Layers:
+ *   1. Semantic tokens (--fk-color-*, --fk-space-* …): what components use.
+ *   2. Legacy aliases (--feuer-*): the 3.6.x screens resolve to the same values.
+ */
+
+:root {
+  /* Type — WordPress admin stack and scale */
+  --fk-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+  --fk-font-mono: Consolas, Monaco, monospace;
+  --fk-text-xs: 12px;
+  --fk-text-sm: 13px;
+  --fk-text-md: 14px;
+  --fk-text-lg: 16px;
+  --fk-text-xl: 20px;
+  --fk-text-2xl: 23px;
+  --fk-leading-tight: 1.3;
+  --fk-leading-normal: 1.5;
+  --fk-weight-regular: 400;
+  --fk-weight-medium: 500;
+  --fk-weight-semibold: 600;
+  --fk-weight-bold: 600;
+
+  /* Spacing (4px grid) */
+  --fk-space-1: 4px;
+  --fk-space-2: 8px;
+  --fk-space-3: 12px;
+  --fk-space-4: 16px;
+  --fk-space-5: 20px;
+  --fk-space-6: 24px;
+  --fk-space-8: 32px;
+  --fk-space-10: 40px;
+  --fk-space-12: 48px;
+
+  /* Radius — WordPress uses small, square-ish corners */
+  --fk-radius-sm: 2px;
+  --fk-radius-md: 3px;
+  --fk-radius-lg: 4px;
+  --fk-radius-xl: 8px;
+  --fk-radius-pill: 999px;
+
+  /* Motion */
+  --fk-duration-fast: 100ms;
+  --fk-duration-normal: 180ms;
+  --fk-duration-slow: 280ms;
+  --fk-ease: ease-in-out;
+  --fk-ease-out: cubic-bezier(.2, .8, .2, 1);
+  --fk-ease-in: cubic-bezier(.55, 0, .75, .1);
+
+  /* Layers */
+  --fk-z-sticky: 10;
+  --fk-z-overlay: 100000;
+  --fk-z-toast: 100010;
+}
+
+:root,
+.fk-ui {
+  /* Neutrals (WordPress core grays) */
+  --fk-color-bg: #f0f0f1;
+  --fk-color-surface: #fff;
+  --fk-color-surface-subtle: #f6f7f7;
+  --fk-color-surface-sunken: #f0f0f1;
+  --fk-color-border: #dcdcde;
+  --fk-color-border-strong: #c3c4c7;
+  --fk-color-border-input: #8c8f94;
+  --fk-color-text: #1d2327;
+  --fk-color-text-muted: #50575e;
+  --fk-color-text-subtle: #8c8f94;
+  --fk-color-text-inverse: #fff;
+
+  /* Accent follows the admin colour scheme (Settings → Profile) */
+  --fk-color-accent: var(--wp-admin-theme-color, #2271b1);
+  --fk-color-accent-hover: var(--wp-admin-theme-color-darker-10, #135e96);
+  --fk-color-accent-active: var(--wp-admin-theme-color-darker-20, #0a4b78);
+  --fk-color-accent-soft: #f0f6fc;
+  --fk-color-accent-text: var(--wp-admin-theme-color-darker-10, #135e96);
+  --fk-color-focus: var(--wp-admin-theme-color, #2271b1);
+
+  /* Signal colours (WordPress notices) */
+  --fk-color-info: #72aee6;
+  --fk-color-info-soft: #f0f6fc;
+  --fk-color-info-text: #0a4b78;
+  --fk-color-success: #00a32a;
+  --fk-color-success-soft: #edfaef;
+  --fk-color-success-text: #00631a;
+  --fk-color-warning: #dba617;
+  --fk-color-warning-soft: #fcf9e8;
+  --fk-color-warning-text: #7a5a00;
+  --fk-color-danger: #d63638;
+  --fk-color-danger-soft: #fcf0f1;
+  --fk-color-danger-text: #8a2424;
+  --fk-color-neutral-soft: #f0f0f1;
+  --fk-color-neutral-text: #50575e;
+
+  /* Ticket statuses */
+  --fk-status-open: #0a4b78;
+  --fk-status-open-soft: #e5f1fb;
+  --fk-status-progress: #4f2b8f;
+  --fk-status-progress-soft: #f1ecfa;
+  --fk-status-pending: #7a5a00;
+  --fk-status-pending-soft: #fcf9e8;
+  --fk-status-resolved: #00631a;
+  --fk-status-resolved-soft: #edfaef;
+  --fk-status-hold: #50575e;
+  --fk-status-hold-soft: #f0f0f1;
+
+  /* Priorities */
+  --fk-priority-low: #a7aaad;
+  --fk-priority-normal: #72aee6;
+  --fk-priority-high: #dba617;
+  --fk-priority-urgent: #d63638;
+
+  --fk-shadow-sm: 0 1px 1px rgba(0, 0, 0, .04);
+  --fk-shadow-md: 0 2px 6px rgba(0, 0, 0, .08);
+  --fk-shadow-lg: 0 6px 24px rgba(0, 0, 0, .16);
+  --fk-focus-ring: 0 0 0 1px #fff, 0 0 0 3px var(--fk-color-focus);
+}
+
+/* Frontend brand: the public contact form keeps the Feuerwehr red. */
+:root {
+  --fk-brand-red: #a91d32;
+  --fk-brand-red-dark: #831428;
+  --fk-brand-ink: #182337;
+  --fk-brand-muted: #607087;
+  --fk-brand-line: #dce3eb;
+  --fk-brand-soft: #f5f7fa;
+}
+
+/* 2. Legacy aliases: the 3.6.x screens read --feuer-*; they now resolve to the tokens above. */
+.feuer-support-admin {
+  --feuer-red: var(--fk-color-accent);
+  --feuer-red-dark: var(--fk-color-accent-hover);
+  --feuer-ink: var(--fk-color-text);
+  --feuer-dark: var(--fk-color-text);
+  --feuer-muted: var(--fk-color-text-muted);
+  --feuer-line: var(--fk-color-border);
+  --feuer-line-strong: var(--fk-color-border-strong);
+  --feuer-soft: var(--fk-color-surface-subtle);
+  --feuer-panel: var(--fk-color-surface);
+  --feuer-panel-soft: var(--fk-color-surface-subtle);
+  --feuer-shadow: var(--fk-shadow-sm);
+  --feuer-shadow-hover: var(--fk-shadow-md);
+}
+
+.feuer-support-shell,
+.feuer-contacts-directory {
+  --feuer-red: var(--fk-brand-red);
+  --feuer-red-dark: var(--fk-brand-red-dark);
+  --feuer-dark: var(--fk-brand-ink);
+  --feuer-muted: var(--fk-brand-muted);
+  --feuer-line: var(--fk-brand-line);
+  --feuer-soft: var(--fk-brand-soft);
+}

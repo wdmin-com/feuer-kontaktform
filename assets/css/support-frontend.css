@@ -1,8 +1,4 @@
 .feuer-support-shell {
-  --feuer-red: #b3192b;
-  --feuer-dark: #20242a;
-  --feuer-line: #d9dde4;
-  --feuer-soft: #f6f7f9;
   color: var(--feuer-dark);
   max-width: 860px;
   margin: 24px auto;

@@ -203,6 +203,26 @@ final class Feuer_Kontaktform_Support_Telegram
         $this->send_message((int) $route['chat_id'], $text, $keyboard, $settings);
     }
 
+    /** Plain text message to the Telegram chat linked to a WordPress user (personal notifications). */
+    public function send_text_to_wp_user(int $wp_user_id, string $text): bool
+    {
+        $settings = $this->db->get_settings();
+        if (empty($settings['telegram_enabled']) || ! $this->is_valid_bot_token((string) ($settings['telegram_bot_token'] ?? ''))) {
+            return false;
+        }
+        $chat_id = $this->db->get_telegram_chat_for_wp_user($wp_user_id);
+        if ($chat_id === 0) {
+            return false;
+        }
+        $this->send_message($chat_id, $text, [], $settings);
+        return true;
+    }
+
+    public function is_linked(int $wp_user_id): bool
+    {
+        return $this->db->get_telegram_chat_for_wp_user($wp_user_id) !== 0;
+    }
+
     private function send_message(int $chat_id, string $text, array $reply_markup, array $settings): void
     {
         $token = (string) ($settings['telegram_bot_token'] ?? '');

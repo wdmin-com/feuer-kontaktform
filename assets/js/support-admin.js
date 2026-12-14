@@ -343,3 +343,74 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 });
+
+/*
+ * Neuer Stil der klassischen Seiten (3.10.0): gleitende Reiter-Linie,
+ * Briefbilder in leeren Listen, Anfragen fliegen in Spam/Archiv/Papierkorb,
+ * Antworten werden vom Feuerwehrauto abgeholt. Alles nur Dekoration: ohne
+ * fk-motion.js / fk-mail.js oder bei „Bewegung reduzieren“ funktioniert die
+ * Seite wie bisher.
+ */
+document.addEventListener('DOMContentLoaded', function () {
+  var motion = window.fkMotion;
+  var mail = window.fkMail;
+
+  // Reiter: Linie gleitet zum aktiven Reiter.
+  if (motion) {
+    Array.prototype.forEach.call(document.querySelectorAll('.feuer-support-admin .feuer-tab-nav, .feuer-support-admin .feuer-ticket-views'), function (nav) {
+      var update = function () { motion.tabIndicator(nav); };
+      update();
+      nav.addEventListener('click', function () { window.requestAnimationFrame(update); });
+      window.addEventListener('resize', update);
+    });
+  }
+
+  // Leere Listen: Brief im Umschlag bzw. Umschlag mit Haken.
+  if (mail) {
+    Array.prototype.forEach.call(document.querySelectorAll('.feuer-support-admin .feuer-empty-state'), function (node) {
+      if (node.querySelector('.fk-mail-art')) { return; }
+      var art = document.createElement('span');
+      art.setAttribute('data-fk-art', node.getAttribute('data-fk-empty') || 'inbox');
+      art.setAttribute('aria-hidden', 'true');
+      node.insertBefore(art, node.firstChild);
+    });
+    mail.fillArt(document);
+  }
+
+  // Schnellaktionen der klassischen Liste: Anfrage fliegt in den passenden Reiter, dann wird gesendet.
+  var targets = { mark_ticket_spam: 'spam', archive_ticket: 'archived', trash_ticket: 'trash' };
+  Array.prototype.forEach.call(document.querySelectorAll('.feuer-ticket-quick-actions form'), function (form) {
+    var action = form.querySelector('input[name="feuer_support_action"]');
+    var view = action ? targets[action.value] : '';
+    if (!view || !motion || motion.reduced()) { return; }
+    form.addEventListener('submit', function (event) {
+      if (form.getAttribute('data-fk-sent')) { return; }
+      var entry = form.closest('.feuer-ticket-entry');
+      var target = document.querySelector('.feuer-ticket-views a[href*="feuer_view=' + view + '"]');
+      if (!entry || !target) { return; }
+      event.preventDefault();
+      form.setAttribute('data-fk-sent', '1');
+      var flight = motion.sendTo(entry, target);
+      var done = function () { HTMLFormElement.prototype.submit.call(form); };
+      Promise.race([flight.done, new Promise(function (resolve) { setTimeout(resolve, 1400); })]).then(done, done);
+    });
+  });
+
+  // Antwort per E-Mail: Brief wird verpackt und abgeholt, danach wird das Formular gesendet.
+  Array.prototype.forEach.call(document.querySelectorAll('.feuer-reply-form'), function (form) {
+    if (!mail || mail.reduced()) { return; }
+    form.addEventListener('submit', function (event) {
+      if (form.getAttribute('data-fk-sent') || !form.checkValidity()) { return; }
+      var text = form.querySelector('textarea');
+      if (!text || !text.value.trim()) { return; }
+      event.preventDefault();
+      form.setAttribute('data-fk-sent', '1');
+      var button = form.querySelector('[type="submit"], button:not([type])');
+      if (button) { button.disabled = true; }
+      // Kurze Wartezeit nur für die Animation; die Seite meldet danach, ob der Versand geklappt hat.
+      mail.send(text, new Promise(function (resolve) { setTimeout(resolve, 400); })).then(function () {
+        setTimeout(function () { HTMLFormElement.prototype.submit.call(form); }, 1900);
+      });
+    });
+  });
+});

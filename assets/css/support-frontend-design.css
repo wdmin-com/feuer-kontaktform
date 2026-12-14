@@ -1,12 +1,6 @@
 /* Modern contact experience. Existing display variants keep their layout choices. */
 .feuer-support-shell,
 .feuer-contacts-directory {
-  --feuer-red: #a91d32;
-  --feuer-red-dark: #831428;
-  --feuer-dark: #182337;
-  --feuer-muted: #607087;
-  --feuer-line: #dce3eb;
-  --feuer-soft: #f5f7fa;
   color: var(--feuer-dark);
   font-family: inherit;
 }
@@ -192,4 +186,25 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .feuer-support-shell *, .feuer-contacts-directory * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* 3.10.0: Schrittform im Look der einfachen Kontaktform (Luftpost-Rand, weiche Felder, runde Knöpfe). */
+.feuer-support-form { position: relative; overflow: hidden; border-radius: 16px; }
+.feuer-support-form::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: repeating-linear-gradient(135deg, var(--feuer-red) 0 14px, #fff 14px 20px, #2b5fb3 20px 34px, #fff 34px 40px); }
+.feuer-support-form .feuer-step h2 { font-weight: 600; letter-spacing: 0; }
+.feuer-support-form .feuer-kicker { font-weight: 600; letter-spacing: .08em; }
+.feuer-support-form .feuer-step.is-active { animation: feuer-step-in .4s cubic-bezier(.2, .8, .2, 1) both; }
+.feuer-support-form .feuer-option { border-radius: 12px; transition: border-color .18s, background-color .18s, transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s; }
+.feuer-support-form .feuer-option:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(24, 35, 55, .07); }
+.feuer-support-form .feuer-option.is-selected { border-color: var(--feuer-red); background: color-mix(in srgb, var(--feuer-red) 6%, #fff); }
+.feuer-support-form .feuer-field input:not([type="radio"]):not([type="checkbox"]), .feuer-support-form .feuer-field textarea, .feuer-support-form .feuer-field select { border-radius: 10px; background-color: var(--feuer-soft); transition: border-color .18s, background-color .18s, box-shadow .18s; }
+.feuer-support-form .feuer-field input:focus, .feuer-support-form .feuer-field textarea:focus, .feuer-support-form .feuer-field select:focus { background-color: #fff; box-shadow: inset 0 -2px 0 var(--feuer-red), 0 0 0 4px color-mix(in srgb, var(--feuer-red) 12%, transparent); outline: none; }
+.feuer-support-form .feuer-step-actions button { border-radius: 999px; transition: background-color .18s, transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s; }
+.feuer-support-form .feuer-step-actions .button-primary { box-shadow: 0 6px 16px color-mix(in srgb, var(--feuer-red) 30%, transparent); }
+.feuer-support-form .feuer-step-actions button:hover { transform: translateY(-1px); }
+.feuer-support-form .feuer-support-progress span { transition: width .45s cubic-bezier(.2, .8, .2, 1), height .45s cubic-bezier(.2, .8, .2, 1); }
+@keyframes feuer-step-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .feuer-support-form .feuer-step.is-active { animation: none; }
+  .feuer-support-form .feuer-option, .feuer-support-form .feuer-step-actions button, .feuer-support-form .feuer-support-progress span { transition: none; }
 }

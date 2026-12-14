@@ -10,6 +10,7 @@ final class Feuer_Kontaktform_Support_Admin
 {
     private const MENU_SLUG = 'feuer-kontaktform';
     private const TICKETS_SLUG = 'feuer-kontaktform-tickets';
+    private const DESIGN_SLUG = 'feuer-kontaktform-design';
     private bool $registered = false;
     private bool $tickets_page_rendered = false;
 
@@ -43,9 +44,15 @@ final class Feuer_Kontaktform_Support_Admin
         }
 
         wp_enqueue_media();
-        wp_enqueue_style('feuer-kontaktform-support-admin', FEUER_KONTAKTFORM_URL . 'assets/css/support-admin.css', [], FEUER_KONTAKTFORM_VERSION);
+        wp_enqueue_style('feuer-kontaktform-tokens', FEUER_KONTAKTFORM_URL . 'assets/css/fk-tokens.css', [], FEUER_KONTAKTFORM_VERSION);
+        wp_enqueue_style('feuer-kontaktform-support-admin', FEUER_KONTAKTFORM_URL . 'assets/css/support-admin.css', ['feuer-kontaktform-tokens'], FEUER_KONTAKTFORM_VERSION);
+        wp_enqueue_style('feuer-kontaktform-components', FEUER_KONTAKTFORM_URL . 'assets/css/fk-components.css', ['feuer-kontaktform-tokens'], FEUER_KONTAKTFORM_VERSION);
         wp_enqueue_style('feuer-kontaktform-support-admin-design', FEUER_KONTAKTFORM_URL . 'assets/css/support-admin-design.css', ['feuer-kontaktform-support-admin'], FEUER_KONTAKTFORM_VERSION);
-        wp_enqueue_script('feuer-kontaktform-support-admin', FEUER_KONTAKTFORM_URL . 'assets/js/support-admin.js', [], FEUER_KONTAKTFORM_VERSION, true);
+        // Same look and motion as Ticket-Desk, Übersicht and Automatisierung (3.10.0).
+        wp_enqueue_style('feuer-kontaktform-classic', FEUER_KONTAKTFORM_URL . 'assets/css/fk-classic.css', ['feuer-kontaktform-support-admin-design', 'feuer-kontaktform-components', 'dashicons'], FEUER_KONTAKTFORM_VERSION);
+        wp_enqueue_script('feuer-kontaktform-motion', FEUER_KONTAKTFORM_URL . 'assets/js/fk-motion.js', [], FEUER_KONTAKTFORM_VERSION, true);
+        wp_enqueue_script('feuer-kontaktform-mail', FEUER_KONTAKTFORM_URL . 'assets/js/fk-mail.js', [], FEUER_KONTAKTFORM_VERSION, true);
+        wp_enqueue_script('feuer-kontaktform-support-admin', FEUER_KONTAKTFORM_URL . 'assets/js/support-admin.js', ['feuer-kontaktform-motion', 'feuer-kontaktform-mail'], FEUER_KONTAKTFORM_VERSION, true);
         wp_add_inline_script('feuer-kontaktform-support-admin', 'window.feuerKontaktformAdmin = ' . wp_json_encode([
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'telegramNonce' => wp_create_nonce('feuer_kontaktform_telegram_validate'),
@@ -104,6 +111,8 @@ final class Feuer_Kontaktform_Support_Admin
             add_submenu_page(self::MENU_SLUG, 'Einstellungen', 'Einstellungen', 'read', 'feuer-kontaktform-settings', [$this, 'settings_page']);
 
             add_submenu_page(self::MENU_SLUG, 'Telegram', 'Telegram', 'read', 'feuer-kontaktform-telegram', [$this, 'telegram_page']);
+
+            add_submenu_page(self::MENU_SLUG, 'Design-System', 'Design-System', 'read', self::DESIGN_SLUG, [$this, 'design_system_page']);
         }
 
         if ($this->user_has_access('logs_view')) {
@@ -525,19 +534,32 @@ final class Feuer_Kontaktform_Support_Admin
         }
 
         $cards = [
-            ['permission' => 'tickets_view', 'slug' => self::TICKETS_SLUG, 'icon' => 'dashicons-email-alt', 'tone' => 'red', 'title' => 'Anfragen', 'text' => 'Neue Nachrichten prüfen, beantworten und bearbeiten.'],
-            ['permission' => 'departments_manage', 'slug' => 'feuer-kontaktform-departments', 'icon' => 'dashicons-networking', 'tone' => 'blue', 'title' => 'Abteilungen & Themen', 'text' => 'Zuständigkeiten, Empfänger und Formularfelder verwalten.'],
-            ['permission' => 'settings_manage', 'slug' => 'feuer-kontaktform-settings', 'icon' => 'dashicons-admin-generic', 'tone' => 'violet', 'title' => 'Einstellungen', 'text' => 'E-Mail, Ticket-Postfach, Datenschutz und Spam-Schutz konfigurieren.'],
-            ['permission' => 'settings_manage', 'slug' => 'feuer-kontaktform-telegram', 'icon' => 'dashicons-format-chat', 'tone' => 'cyan', 'title' => 'Telegram', 'text' => 'Bot, Empfänger, Routing und Benachrichtigungen verwalten.'],
-            ['permission' => 'logs_view', 'slug' => 'feuer-kontaktform-logs', 'icon' => 'dashicons-list-view', 'tone' => 'amber', 'title' => 'Protokolle', 'text' => 'Versand, Zugriffe, Fehler und Sicherheitsereignisse nachvollziehen.'],
+            ['permission' => 'tickets_view', 'slug' => Feuer_Kontaktform_Support_Desk_Page::DESK_SLUG, 'icon' => 'dashicons-email-alt', 'title' => 'Ticket-Desk', 'text' => 'Anfragen lesen, beantworten, zuweisen und erledigen.'],
+            ['permission' => 'tickets_view', 'slug' => Feuer_Kontaktform_Support_Desk_Page::DASHBOARD_SLUG, 'icon' => 'dashicons-chart-bar', 'title' => 'Übersicht', 'text' => 'Kennzahlen, Antwortzeiten und Fristen im Blick.'],
+            ['permission' => 'settings_manage', 'slug' => Feuer_Kontaktform_Support_Desk_Page::AUTOMATION_SLUG, 'icon' => 'dashicons-controls-repeat', 'title' => 'Automatisierung', 'text' => 'Regeln, Textbausteine, Bürozeiten und Fristen.'],
+            ['permission' => 'departments_manage', 'slug' => 'feuer-kontaktform-departments', 'icon' => 'dashicons-networking', 'title' => 'Abteilungen & Themen', 'text' => 'Zuständigkeiten, Empfänger und Formularfelder verwalten.'],
+            ['permission' => 'settings_manage', 'slug' => 'feuer-kontaktform-settings', 'icon' => 'dashicons-admin-generic', 'title' => 'Einstellungen', 'text' => 'E-Mail, Ticket-Postfach, Datenschutz und Spam-Schutz.'],
+            ['permission' => 'settings_manage', 'slug' => 'feuer-kontaktform-telegram', 'icon' => 'dashicons-format-chat', 'title' => 'Telegram', 'text' => 'Bot, Empfänger, Routing und Benachrichtigungen.'],
+            ['permission' => 'tickets_view', 'slug' => self::TICKETS_SLUG, 'icon' => 'dashicons-list-view', 'title' => 'Anfragen (klassisch)', 'text' => 'Die bisherige Liste mit Filtern und Massenaktionen.'],
+            ['permission' => 'logs_view', 'slug' => 'feuer-kontaktform-logs', 'icon' => 'dashicons-clipboard', 'title' => 'Protokolle', 'text' => 'Versand, Zugriffe, Fehler und Sicherheitsereignisse.'],
         ];
+        $open = $this->user_has_access('tickets_view') ? $this->db->count_tickets_by_view('active') : 0;
         ?>
         <div class="wrap feuer-support-admin feuer-admin-home">
-            <section class="feuer-home-hero"><div><p class="feuer-kicker">Kontaktform · Verwaltung</p><h1>Alles Wichtige auf einen Blick</h1><p>Wählen Sie einen Bereich, um Anfragen sicher und schnell zu bearbeiten.</p></div><span class="dashicons dashicons-sos"></span></section>
+            <section class="feuer-home-hero fk-classic-hero">
+                <div class="fk-classic-hero__text">
+                    <h1>Kontaktform</h1>
+                    <p><?php echo $open > 0 ? esc_html(sprintf(_n('%s Anfrage im Posteingang.', '%s Anfragen im Posteingang.', $open, 'feuer-kontaktform'), number_format_i18n($open))) : 'Der Posteingang ist leer.'; ?></p>
+                    <?php if ($this->user_has_access('tickets_view')) : ?>
+                        <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=' . Feuer_Kontaktform_Support_Desk_Page::DESK_SLUG)); ?>">Zum Ticket-Desk</a>
+                    <?php endif; ?>
+                </div>
+                <span class="fk-classic-hero__art" data-fk-art="truck" aria-hidden="true"></span>
+            </section>
             <div class="feuer-home-grid">
             <?php foreach ($cards as $card) : ?>
                 <?php if ($this->user_has_access($card['permission'])) : ?>
-                    <a class="feuer-home-card is-<?php echo esc_attr($card['tone']); ?>" href="<?php echo esc_url(admin_url('admin.php?page=' . $card['slug'])); ?>"><span class="dashicons <?php echo esc_attr($card['icon']); ?>"></span><div><h2><?php echo esc_html($card['title']); ?></h2><p><?php echo esc_html($card['text']); ?></p><b>Bereich öffnen <span aria-hidden="true">→</span></b></div></a>
+                    <a class="feuer-home-card" href="<?php echo esc_url(admin_url('admin.php?page=' . $card['slug'])); ?>"><span class="dashicons <?php echo esc_attr($card['icon']); ?>" aria-hidden="true"></span><div><h2><?php echo esc_html($card['title']); ?></h2><p><?php echo esc_html($card['text']); ?></p></div></a>
                 <?php endif; ?>
             <?php endforeach; ?>
             </div>
@@ -644,7 +666,7 @@ final class Feuer_Kontaktform_Support_Admin
                 <?php endif; ?>
                 <div class="feuer-ticket-list">
                     <?php if ($tickets === []) : ?>
-                        <p class="feuer-empty-state"><?php echo $search !== '' ? 'Keine passenden Anfragen gefunden.' : ($view === 'spam' ? 'Keine Anfragen im Spam.' : ($view === 'trash' ? 'Der Papierkorb ist leer.' : 'Noch keine Anfragen vorhanden.')); ?></p>
+                        <p class="feuer-empty-state" data-fk-empty="<?php echo $view === 'trash' || $view === 'spam' ? 'done' : 'inbox'; ?>"><?php echo $search !== '' ? 'Keine passenden Anfragen gefunden.' : ($view === 'spam' ? 'Keine Anfragen im Spam.' : ($view === 'trash' ? 'Der Papierkorb ist leer.' : 'Noch keine Anfragen vorhanden.')); ?></p>
                     <?php endif; ?>
                     <?php foreach ($tickets as $ticket) : ?>
                         <?php $messages = $this->db->get_ticket_messages((int) $ticket['id']); ?>
@@ -653,7 +675,7 @@ final class Feuer_Kontaktform_Support_Admin
                         <details class="feuer-ticket-card">
                             <summary>
                                 <span class="feuer-ticket-summary-main">
-                                    <span class="feuer-ticket-summary-top"><strong>#<?php echo esc_html((string) $ticket['ticket_code']); ?></strong><span class="feuer-ticket-status is-<?php echo esc_attr((string) $ticket['status']); ?>"><?php echo esc_html(match ((string) $ticket['status']) { 'in_progress' => 'In Bearbeitung', 'quarantined' => 'Quarantäne', 'resolved' => 'Erledigt', 'spam' => 'Spam', 'trash' => 'Papierkorb', 'archived' => 'Archiviert', default => 'Offen' }); ?></span></span>
+                                    <span class="feuer-ticket-summary-top"><strong>#<?php echo esc_html((string) $ticket['ticket_code']); ?></strong><span class="feuer-ticket-status is-<?php echo esc_attr((string) $ticket['status']); ?>"><?php echo esc_html(match ((string) $ticket['status']) { 'in_progress' => 'In Bearbeitung', 'pending' => 'Wartet auf Rückmeldung', 'quarantined' => 'Quarantäne', 'resolved' => 'Erledigt', 'spam' => 'Spam', 'trash' => 'Papierkorb', 'archived' => 'Archiviert', default => 'Offen' }); ?></span></span>
                                     <span class="feuer-ticket-summary-title"><?php echo esc_html((string) ($ticket['subject'] ?: $ticket['topic_title'] ?: 'Anfrage')); ?></span>
                                     <span class="feuer-ticket-summary-preview"><?php echo esc_html(wp_trim_words((string) $ticket['message'], 18, '…')); ?></span>
                                 </span>
@@ -963,6 +985,7 @@ final class Feuer_Kontaktform_Support_Admin
                                     Design
                                     <select name="design_variant">
                                         <option value="classic" <?php selected((string) $settings['design_variant'], 'classic'); ?>>Klassisch</option>
+                                        <option value="simple" <?php selected((string) $settings['design_variant'], 'simple'); ?>>Einfaches Formular (alle Felder sofort sichtbar)</option>
                                         <option value="clean" <?php selected((string) $settings['design_variant'], 'clean'); ?>>Clean</option>
                                         <option value="stepper" <?php selected((string) $settings['design_variant'], 'stepper'); ?>>Schritt-Karten</option>
                                         <option value="rail" <?php selected((string) $settings['design_variant'], 'rail'); ?>>Linke Bewegungsleiste</option>
@@ -1035,10 +1058,10 @@ final class Feuer_Kontaktform_Support_Admin
                             <h2>Ticket-Postfach</h2>
                             <p class="description">Beispiel: <code>anfrage@domain.de</code>. Antworten der Besucher und Abteilungen werden über dieses Postfach wieder in den Anfrageverlauf importiert. SMTP versendet Nachrichten, IMAP liest die Antworten.</p>
                             <p class="description">Der Mailserver muss Plus-Adressierung oder Catch-all unterstützen. Das Plugin erzeugt sichere Antwortadressen wie <code>anfrage+fkt-12345678-securecode@domain.de</code>; alle Nachrichten landen weiterhin im Postfach <code>anfrage@domain.de</code>.</p>
-                            <p class="<?php echo function_exists('imap_open') ? 'notice notice-success inline' : 'notice notice-error inline'; ?>">
-                                <?php echo function_exists('imap_open')
-                                    ? 'PHP-IMAP ist auf diesem Server verfügbar.'
-                                    : 'PHP-IMAP fehlt auf diesem Server. Der Hosting-Anbieter muss die PHP-Erweiterung imap aktivieren.'; ?>
+                            <p class="<?php echo extension_loaded('openssl') ? 'notice notice-success inline' : 'notice notice-warning inline'; ?>">
+                                <?php echo extension_loaded('openssl')
+                                    ? 'Der E-Mail-Import nutzt einen eingebauten IMAP-Client und benötigt keine PHP-IMAP-Erweiterung mehr.'
+                                    : 'Für verschlüsselte IMAP-Verbindungen (SSL/TLS) fehlt die PHP-Erweiterung openssl.'; ?>
                             </p>
                             <input type="hidden" name="ticket_mailbox_enabled" value="0">
                             <label class="feuer-check-label"><input type="checkbox" name="ticket_mailbox_enabled" value="1" <?php checked(! empty($settings['ticket_mailbox_enabled'])); ?>> Ticket-Postfach und E-Mail-Antwortimport aktivieren</label>
@@ -1074,6 +1097,9 @@ final class Feuer_Kontaktform_Support_Admin
                             <h3>Weitere Postfächer für den E-Mail-Sammelabruf</h3>
                             <p class="description">Zusätzliche IMAP-Postfächer werden beim Cron-Lauf mit geprüft. Das Standard-Postfach oben bleibt der Reply-To-Absender für sichere Ticket-Antwortadressen.</p>
                             <?php $this->mailbox_rows($settings); ?>
+                            <input type="hidden" name="imap_mark_seen" value="0">
+                            <label class="feuer-check-label"><input type="checkbox" name="imap_mark_seen" value="1" <?php checked(! empty($settings['imap_mark_seen'])); ?>> Importierte E-Mails im Postfach als gelesen markieren</label>
+                            <p class="description">Standard: aus. Das Plugin öffnet das Postfach dann nur lesend, importierte E-Mails bleiben im E-Mail-Programm ungelesen und werden trotzdem nur einmal importiert.</p>
                             <p class="description">Wichtig: Der Betreff muss die Form <code>[Anfrage Nr. 12345678]</code> behalten. Zusätzlich prüft das Plugin den sicheren Code in der Empfängeradresse und akzeptiert nur die gespeicherte Besucher- oder Abteilungs-E-Mail.</p>
                             <hr>
                             <h3>Neue Anfragen direkt per E-Mail</h3>
@@ -1354,6 +1380,7 @@ final class Feuer_Kontaktform_Support_Admin
                         <p><code>[feuer-kontaktform department="wehrfuehrung"]</code> direkt zu einer Abteilung.</p>
                         <p><code>[feuer-kontaktform department="wehrfuehrung" topic="mitglied-werden"]</code> direkt zu einem Thema.</p>
                         <p><code>[feuer-kontaktform-schnell department="wehrfuehrung" topic="allgemein"]</code> schnelle klassische Form.</p>
+                        <p><code>[feuer-kontaktform-einfach]</code> einfache Kontaktform: alle Felder sofort sichtbar, Absender wählt nur Abteilung und Thema. Optional mit <code>department="…"</code> und <code>topic="…"</code>.</p>
                         <p class="description">Links auf eine Seite mit eingebautem Formular können zusätzlich über URL-Parameter direkt zu einer Abteilung oder zu einem Thema springen.</p>
                         <p><code><?php echo esc_html($this->frontend_link_example(['feuer_department' => 'wehrfuehrung'])); ?></code></p>
                         <p><code><?php echo esc_html($this->frontend_link_example(['feuer_department' => 'wehrfuehrung', 'feuer_topic' => 'mitglied-werden'])); ?></code></p>
@@ -1363,6 +1390,13 @@ final class Feuer_Kontaktform_Support_Admin
             </div>
         </div>
         <?php
+    }
+
+    /** Component showcase of the design system (tokens and .fk- components). */
+    public function design_system_page(): void
+    {
+        $this->ensure_access('settings_manage');
+        require FEUER_KONTAKTFORM_PATH . 'includes/support/views/design-system.php';
     }
 
     public function telegram_page(): void
@@ -1554,7 +1588,7 @@ final class Feuer_Kontaktform_Support_Admin
 
             $value = (string) $value;
             $value = preg_replace('/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/iu', '[E-Mail maskiert]', $value) ?? $value;
-            $value = preg_replace_callback('/(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w./])|(?<![\w:])(?:[A-F0-9]{0,4}:){2,7}[A-F0-9]{0,4}(?![\w:/])/iu', function (array $matches): string {
+            $value = preg_replace_callback('/(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.\/])|(?<![\w:])(?:[A-F0-9]{0,4}:){2,7}[A-F0-9]{0,4}(?![\w:\/])/iu', function (array $matches): string {
                 return filter_var($matches[0], FILTER_VALIDATE_IP) ? $this->mask_ip_address($matches[0]) : $matches[0];
             }, $value) ?? $value;
 
@@ -1823,6 +1857,7 @@ final class Feuer_Kontaktform_Support_Admin
             <p class="description">Diese Shortcodes sind direkt auf diese Abteilung oder ein Thema vorkonfiguriert.</p>
             <div><code>[feuer-kontaktform department="<?php echo esc_attr((string) $department['slug']); ?>"]</code><span>Wizard direkt für diese Abteilung.</span></div>
             <div><code>[feuer-kontaktform-schnell department="<?php echo esc_attr((string) $department['slug']); ?>"]</code><span>Schnellformular für diese Abteilung.</span></div>
+            <div><code>[feuer-kontaktform-einfach department="<?php echo esc_attr((string) $department['slug']); ?>"]</code><span>Einfache Kontaktform für diese Abteilung.</span></div>
             <div><code>[feuer-kontaktform-ansprechpartner department="<?php echo esc_attr((string) $department['slug']); ?>"]</code><span>Zeigt nur das veröffentlichte Profil dieser Funktion.</span></div>
             <div><code><?php echo esc_html($this->frontend_link_example(['feuer_department' => (string) $department['slug']])); ?></code><span>Direkter Link in diese Abteilung.</span></div>
             <?php foreach ($topics as $topic) : ?>
@@ -2253,7 +2288,7 @@ final class Feuer_Kontaktform_Support_Admin
         }
 
         $design_variant = sanitize_key((string) wp_unslash($source['design_variant'] ?? $defaults['design_variant']));
-        if (! in_array($design_variant, ['classic', 'clean', 'stepper', 'rail', 'stripe', 'cards', 'faq'], true)) {
+        if (! in_array($design_variant, ['classic', 'simple', 'clean', 'stepper', 'rail', 'stripe', 'cards', 'faq'], true)) {
             $design_variant = 'classic';
         }
 
@@ -2289,6 +2324,7 @@ final class Feuer_Kontaktform_Support_Admin
                 ? $this->sanitize_ticket_mailboxes($source['ticket_mailboxes'], (array) ($defaults['ticket_mailboxes'] ?? []))
                 : (array) ($defaults['ticket_mailboxes'] ?? []),
             'direct_email_enabled' => array_key_exists('direct_email_enabled', $source) ? (! empty($source['direct_email_enabled']) ? 1 : 0) : (int) $defaults['direct_email_enabled'],
+            'imap_mark_seen' => array_key_exists('imap_mark_seen', $source) ? (! empty($source['imap_mark_seen']) ? 1 : 0) : (int) ($defaults['imap_mark_seen'] ?? 0),
             'direct_email_recipient' => sanitize_email((string) wp_unslash($source['direct_email_recipient'] ?? $defaults['direct_email_recipient'])),
             'direct_email_auto_reply' => array_key_exists('direct_email_auto_reply', $source) ? (! empty($source['direct_email_auto_reply']) ? 1 : 0) : (int) $defaults['direct_email_auto_reply'],
             'imap_host' => sanitize_text_field((string) wp_unslash($source['imap_host'] ?? $defaults['imap_host'])),

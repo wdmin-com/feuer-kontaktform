@@ -126,6 +126,7 @@ final class Feuer_Kontaktform_Support_Mailer
             . '</div>'
             . '<div style="padding:28px;font-size:16px;line-height:1.55;">'
             . '<p style="margin:0 0 16px;">' . $body . '</p>'
+            . $this->status_link_html($ticket)
             . '<hr style="border:0;border-top:1px solid #e1e5ea;margin:22px 0;">'
             . '<p style="font-size:13px;color:#687281;margin:0;">Bitte lassen Sie die Anfrage Nr. im Betreff, damit der Dialog eindeutig zugeordnet werden kann.</p>'
             . '<p style="margin:18px 0 0;font-size:15px;line-height:1.55;">Mit freundlichen Grüßen<br><strong>' . esc_html($site_name) . '</strong></p>'
@@ -138,9 +139,27 @@ final class Feuer_Kontaktform_Support_Mailer
             $recipient,
             $subject,
             $body,
-            $this->headers($settings, $this->ticket_mailbox_reply_to($settings, $ticket), '', true),
+            array_merge($this->headers($settings, $this->ticket_mailbox_reply_to($settings, $ticket), '', true), $this->thread_headers($ticket)),
             $settings
         );
+    }
+
+    /** Plain-text e-mail with the plugin's sender settings (used by the status page). */
+    public function send_plain(string $recipient, string $subject, string $body): array
+    {
+        $settings = $this->db->get_settings();
+        return $this->send_mail(sanitize_email($recipient), $subject, $body, $this->headers($settings, '', '', false, true), $settings);
+    }
+
+    /** In-Reply-To / References to the customer's latest e-mail, so mail programs keep the conversation together. */
+    private function thread_headers(array $ticket): array
+    {
+        $latest = $this->db->get_latest_ticket_message((int) ($ticket['id'] ?? 0), 'inbound');
+        $message_id = (string) ($latest['external_id'] ?? '');
+        if (! preg_match('/^<[^<>\s]{3,250}>$/', $message_id)) {
+            return [];
+        }
+        return ['In-Reply-To: ' . $message_id, 'References: ' . $message_id];
     }
 
     public function send_processing_notice(array $ticket, array $settings): array
@@ -211,6 +230,41 @@ final class Feuer_Kontaktform_Support_Mailer
 
         [$department, $topic] = $this->direct_email_context($recipient, $settings);
         return $this->send_department_update($ticket, $department, $topic, $settings, $message);
+    }
+
+    /**
+     * Topic for a department notification: the ticket's topic when it belongs to
+     * the department, otherwise a neutral e-mail topic without auto reply
+     * (routed or moved tickets may have none).
+     */
+    public function department_topic(array $ticket, array $department, array $settings): array
+    {
+        $topic_id = (int) ($ticket['topic_id'] ?? 0);
+        $topic = $topic_id > 0 ? $this->db->get_topic($topic_id) : null;
+        if ($topic && (int) ($topic['department_id'] ?? 0) === (int) ($department['id'] ?? 0)) {
+            return $topic;
+        }
+
+        [, $fallback] = $this->direct_email_context((string) ($department['email'] ?? ''), $settings);
+        $fallback['auto_reply_enabled'] = false;
+        return $fallback;
+    }
+
+    /** Address that answers for the ticket's department: topic override, department, or the default recipient of "Allgemein". */
+    public function department_address(array $ticket, array $settings): string
+    {
+        $department_id = (int) ($ticket['department_id'] ?? 0);
+        if ($department_id > 0) {
+            $department = $this->db->get_department($department_id);
+            if ($department) {
+                $topic = $this->department_topic($ticket, $department, $settings);
+                return sanitize_email((string) (($topic['email_override'] ?? '') ?: $department['email']));
+            }
+        }
+        if ((string) ($ticket['origin'] ?? '') === 'direct_email') {
+            return $this->direct_email_recipient($settings, $ticket);
+        }
+        return sanitize_email((string) (($ticket['topic_email'] ?? '') ?: ($ticket['department_email'] ?? '')));
     }
 
     public function direct_email_recipient(array $settings, array $ticket = []): string
@@ -525,6 +579,7 @@ final class Feuer_Kontaktform_Support_Mailer
             '{{vorname}}' => (string) ($fields['vorname'] ?? ''),
             '{{nachname}}' => (string) ($fields['nachname'] ?? ''),
             '{{telefon}}' => (string) ($fields['telefon'] ?? ''),
+            '{{status_url}}' => Feuer_Kontaktform_Support_Status_Page::url($ticket),
         ];
 
         if (! $html) {
@@ -556,9 +611,20 @@ final class Feuer_Kontaktform_Support_Mailer
             '{{vorname}}' => (string) ($fields['vorname'] ?? ''),
             '{{nachname}}' => (string) ($fields['nachname'] ?? ''),
             '{{telefon}}' => (string) ($fields['telefon'] ?? ''),
+            '{{status_url}}' => Feuer_Kontaktform_Support_Status_Page::url($ticket),
         ];
 
         return strtr($text, $macros);
+    }
+
+    /** Button to the customer status page, when it is switched on. */
+    private function status_link_html(array $ticket): string
+    {
+        $url = Feuer_Kontaktform_Support_Status_Page::url($ticket);
+        if ($url === '') {
+            return '';
+        }
+        return '<p style="margin:18px 0 0;"><a href="' . esc_url($url) . '" style="display:inline-block;padding:10px 16px;background:#b3192b;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:700;">Anfrage online ansehen und antworten</a></p>';
     }
 
     private function ticket_subject(array $ticket, array $topic): string
@@ -593,6 +659,7 @@ final class Feuer_Kontaktform_Support_Mailer
             'telefon' => 'Telefon',
             'email' => 'E-Mail',
             'nachricht' => 'Nachricht',
+            'rueckmeldung' => 'Gewünschte Rückmeldung',
         ];
 
         return $labels[$key] ?? ucfirst(str_replace(['_', '-'], ' ', $key));

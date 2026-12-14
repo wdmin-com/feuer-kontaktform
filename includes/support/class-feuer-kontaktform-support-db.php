@@ -6,8 +6,19 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
-final class Feuer_Kontaktform_Support_DB
+final class Feuer_Kontaktform_Support_DB implements Feuer_Kontaktform_Support_Ticket_Store
 {
+    use Feuer_Kontaktform_Support_Desk_Queries;
+
+    /** Every ticket status the plugin knows. */
+    public const TICKET_STATUSES = ['open', 'in_progress', 'pending', 'quarantined', 'resolved', 'spam', 'trash', 'archived'];
+
+    /** Statuses that hide a ticket from the active inbox. */
+    public const HOLD_STATUSES = ['spam', 'trash', 'archived'];
+
+    /** Message sources written by the system itself; they do not count as a first response. */
+    public const AUTOMATED_SOURCES = ['auto_reply', 'out_of_office', 'automation'];
+
     public const OPTION_SETTINGS = 'feuer_kontaktform_support_settings';
     public const OPTION_VERSION = 'feuer_kontaktform_support_version';
 
@@ -54,6 +65,7 @@ final class Feuer_Kontaktform_Support_DB
             'ticket_mailbox_email' => '',
             'ticket_mailboxes' => [],
             'direct_email_enabled' => 0,
+            'imap_mark_seen' => 0,
             'direct_email_recipient' => get_option('admin_email'),
             'direct_email_auto_reply' => 1,
             'imap_host' => '',
@@ -251,10 +263,20 @@ final class Feuer_Kontaktform_Support_DB
             device_type varchar(80) NOT NULL DEFAULT '',
             user_agent text NULL,
             captcha_required tinyint(1) NOT NULL DEFAULT 0,
+            priority varchar(20) NOT NULL DEFAULT 'normal',
+            held_status varchar(40) NOT NULL DEFAULT '',
+            first_response_at datetime NULL,
+            resolved_at datetime NULL,
+            due_at datetime NULL,
+            last_customer_activity_at datetime NULL,
+            last_agent_activity_at datetime NULL,
             created_at datetime NOT NULL,
             updated_at datetime NOT NULL,
             PRIMARY KEY  (id),
             UNIQUE KEY ticket_code (ticket_code),
+            KEY priority (priority),
+            KEY due_at (due_at),
+            KEY updated_at (updated_at),
             KEY origin (origin),
             KEY status (status),
             KEY assigned_user_id (assigned_user_id),
@@ -369,12 +391,15 @@ final class Feuer_Kontaktform_Support_DB
             KEY expires_at (expires_at)
         ) $charset;");
 
+        $this->create_desk_tables($charset);
+
         if (! is_array(get_option(self::OPTION_SETTINGS))) {
             add_option(self::OPTION_SETTINGS, self::default_settings(), '', false);
         }
 
         $this->seed_defaults();
         $this->migrate_auto_reply_templates($installed_version);
+        $this->migrate_desk_columns($installed_version);
         update_option(self::OPTION_VERSION, FEUER_KONTAKTFORM_VERSION);
     }
 
@@ -399,9 +424,29 @@ final class Feuer_Kontaktform_Support_DB
         );
     }
 
+    /** 3.7.0: fills the new desk columns for tickets created before the upgrade. */
+    private function migrate_desk_columns(string $installed_version): void
+    {
+        global $wpdb;
+
+        if ($installed_version === '' || version_compare($installed_version, '3.7.0', '>=')) {
+            return;
+        }
+
+        $wpdb->query("UPDATE {$this->tickets_table} SET resolved_at = updated_at WHERE status = 'resolved' AND resolved_at IS NULL");
+        $wpdb->query("UPDATE {$this->tickets_table} SET last_customer_activity_at = created_at WHERE last_customer_activity_at IS NULL");
+        $wpdb->query(
+            "UPDATE {$this->tickets_table} t
+             SET t.first_response_at = (SELECT MIN(m.created_at) FROM {$this->messages_table} m WHERE m.ticket_id = t.id AND m.direction = 'outbound')
+             WHERE t.first_response_at IS NULL"
+        );
+    }
+
     public function uninstall(): void
     {
         global $wpdb;
+
+        $this->drop_desk_tables();
 
         $wpdb->query("DROP TABLE IF EXISTS {$this->messages_table}");
         $wpdb->query("DROP TABLE IF EXISTS {$this->tickets_table}");
@@ -415,6 +460,11 @@ final class Feuer_Kontaktform_Support_DB
 
         delete_option(self::OPTION_SETTINGS);
         delete_option(self::OPTION_VERSION);
+        delete_option('feuer_kontaktform_desk_settings');
+        delete_option('feuer_kontaktform_notify_channels');
+        delete_metadata('user', 0, 'feuer_kontaktform_notify', '', true);
+        delete_metadata('user', 0, 'feuer_kontaktform_push_subscriptions', '', true);
+        wp_clear_scheduled_hook('feuer_kontaktform_desk_automation');
     }
 
     public function get_settings(): array
@@ -531,6 +581,16 @@ final class Feuer_Kontaktform_Support_DB
             $this->log('telegram_profile_updated', 'telegram', $telegram_user_id, []);
         }
         return $updated !== false;
+    }
+
+    /** Chat ID of the active Telegram link of a WordPress user, 0 when there is none. */
+    public function get_telegram_chat_for_wp_user(int $wp_user_id): int
+    {
+        global $wpdb;
+        if ($wp_user_id <= 0) {
+            return 0;
+        }
+        return (int) $wpdb->get_var($wpdb->prepare("SELECT chat_id FROM {$this->telegram_users_table} WHERE wp_user_id = %d AND is_active = 1 AND chat_id IS NOT NULL ORDER BY id DESC LIMIT 1", $wp_user_id));
     }
 
     public function get_telegram_users(): array
@@ -795,7 +855,7 @@ final class Feuer_Kontaktform_Support_DB
             'contact_area' => sanitize_text_field((string) ($data['contact_area'] ?? '')),
             'contact_description' => sanitize_textarea_field((string) ($data['contact_description'] ?? '')),
             'contact_public' => empty($data['contact_public']) ? 0 : 1,
-            'contact_visibility' => in_array((string) ($data['contact_visibility'] ?? 'protected'), ['public', 'protected'], true) ? (string) $data['contact_visibility'] : 'protected',
+            'contact_visibility' => in_array((string) ($data['contact_visibility'] ?? ''), ['public', 'protected'], true) ? (string) $data['contact_visibility'] : 'protected',
             'sort_order' => $sort_order,
             'is_active' => empty($data['is_active']) ? 0 : 1,
             'updated_at' => $now,
@@ -1013,7 +1073,7 @@ final class Feuer_Kontaktform_Support_DB
             'slug' => $slug,
             'email_override' => $email_override,
             'auto_reply_enabled' => empty($data['auto_reply_enabled']) ? 0 : 1,
-            'auto_reply_format' => in_array((string) ($data['auto_reply_format'] ?? 'html'), ['text', 'html'], true) ? (string) $data['auto_reply_format'] : 'html',
+            'auto_reply_format' => in_array((string) ($data['auto_reply_format'] ?? ''), ['text', 'html'], true) ? (string) $data['auto_reply_format'] : 'html',
             'auto_subject' => sanitize_text_field((string) ($data['auto_subject'] ?? self::default_auto_subject())),
             'auto_body' => sanitize_textarea_field((string) ($data['auto_body'] ?? self::default_auto_body())),
             'auto_html' => $this->sanitize_auto_html((string) ($data['auto_html'] ?? self::default_auto_html_body())),
@@ -1138,7 +1198,8 @@ final class Feuer_Kontaktform_Support_DB
             'sender_phone' => sanitize_text_field((string) ($data['sender_phone'] ?? '')),
             'message' => sanitize_textarea_field((string) ($data['message'] ?? '')),
             'fields_json' => wp_json_encode($data['fields'] ?? []),
-            'status' => in_array((string) ($data['status'] ?? 'open'), ['open', 'in_progress', 'quarantined', 'spam', 'resolved'], true) ? (string) ($data['status'] ?? 'open') : 'open',
+            'status' => in_array((string) ($data['status'] ?? 'open'), ['open', 'in_progress', 'pending', 'quarantined', 'spam', 'resolved'], true) ? (string) ($data['status'] ?? 'open') : 'open',
+            'priority' => Feuer_Kontaktform_Support_Desk_Settings::normalize_priority((string) ($data['priority'] ?? 'normal')),
             'privacy_required' => empty($data['privacy_required']) ? 0 : 1,
             'privacy_accepted' => empty($data['privacy_accepted']) ? 0 : 1,
             'privacy_version' => sanitize_text_field((string) ($data['privacy_version'] ?? '')),
@@ -1150,9 +1211,18 @@ final class Feuer_Kontaktform_Support_DB
             'device_type' => sanitize_text_field((string) ($data['device_type'] ?? '')),
             'user_agent' => sanitize_textarea_field((string) ($data['user_agent'] ?? '')),
             'captcha_required' => empty($data['captcha_required']) ? 0 : 1,
+            'last_customer_activity_at' => $now,
             'created_at' => $now,
             'updated_at' => $now,
         ];
+        $due = Feuer_Kontaktform_Support_Desk_Settings::due_at(
+            (string) $record['priority'],
+            new DateTimeImmutable($now, wp_timezone()),
+            Feuer_Kontaktform_Support_Desk_Settings::get()
+        );
+        if ($due) {
+            $record['due_at'] = $due->format('Y-m-d H:i:s');
+        }
 
         $inserted = $wpdb->insert($this->tickets_table, $record);
         if ($inserted === false) {
@@ -1188,14 +1258,28 @@ final class Feuer_Kontaktform_Support_DB
     public function update_ticket_workflow(int $ticket_id, string $status, int $actor_id = 0, string $reason = ''): bool
     {
         global $wpdb;
-        $allowed = ['open', 'in_progress', 'quarantined', 'spam', 'resolved', 'trash', 'archived'];
-        if ($ticket_id <= 0 || ! in_array($status, $allowed, true)) {
+        if ($ticket_id <= 0 || ! in_array($status, self::TICKET_STATUSES, true)) {
             return false;
         }
-        $updated = $wpdb->update($this->tickets_table, [
-            'status' => $status,
-            'updated_at' => current_time('mysql'),
-        ], ['id' => $ticket_id], ['%s', '%s'], ['%d']);
+        $previous = (string) $wpdb->get_var($wpdb->prepare("SELECT status FROM {$this->tickets_table} WHERE id = %d", $ticket_id));
+        $now = current_time('mysql');
+        $data = ['status' => $status, 'updated_at' => $now];
+
+        // Remember where a ticket came from when it is put on hold, so it can be restored there.
+        if (in_array($status, self::HOLD_STATUSES, true)) {
+            if ($previous !== '' && ! in_array($previous, self::HOLD_STATUSES, true)) {
+                $data['held_status'] = $previous;
+            }
+        } else {
+            $data['held_status'] = '';
+            if ($status === 'resolved' && $previous !== 'resolved') {
+                $data['resolved_at'] = $now;
+            } elseif ($status !== 'resolved') {
+                $data['resolved_at'] = null;
+            }
+        }
+
+        $updated = $wpdb->update($this->tickets_table, $data, ['id' => $ticket_id], null, ['%d']);
         if ($updated === false) {
             return false;
         }
@@ -1204,6 +1288,10 @@ final class Feuer_Kontaktform_Support_DB
             'actor_id' => $actor_id,
             'reason' => sanitize_text_field($reason),
         ]);
+        if ($previous !== $status) {
+            $this->add_event($ticket_id, $actor_id, 'status', ['from' => $previous, 'to' => $status, 'reason' => sanitize_text_field($reason)]);
+            do_action('feuer_kontaktform_ticket_status_changed', $ticket_id, $previous, $status, $actor_id);
+        }
         return true;
     }
 
@@ -1215,28 +1303,39 @@ final class Feuer_Kontaktform_Support_DB
             'ticket_id' => $ticket_id,
             'direction' => sanitize_key($direction),
             'source' => sanitize_key((string) ($raw['source'] ?? '')),
-            'external_id' => sanitize_text_field((string) ($raw['external_id'] ?? '')),
+            'external_id' => Feuer_Kontaktform_Support_Mime_Message::clean_message_id((string) ($raw['external_id'] ?? '')),
             'from_email' => sanitize_email($from),
             'to_email' => sanitize_email($to),
             'body' => sanitize_textarea_field($body),
             'raw_json' => wp_json_encode($raw),
             'created_at' => current_time('mysql'),
         ]);
+        $message_id = (int) $wpdb->insert_id;
 
-        $wpdb->update(
-            $this->tickets_table,
-            ['updated_at' => current_time('mysql')],
-            ['id' => $ticket_id],
-            ['%s'],
-            ['%d']
-        );
+        $now = current_time('mysql');
+        $direction = sanitize_key($direction);
+        $source = sanitize_key((string) ($raw['source'] ?? ''));
+        $data = ['updated_at' => $now];
+        if ($direction === 'inbound') {
+            $data['last_customer_activity_at'] = $now;
+        } elseif ($direction === 'outbound' && ! in_array($source, self::AUTOMATED_SOURCES, true)) {
+            $data['last_agent_activity_at'] = $now;
+            $wpdb->query($wpdb->prepare(
+                "UPDATE {$this->tickets_table} SET first_response_at = %s WHERE id = %d AND first_response_at IS NULL",
+                $now,
+                $ticket_id
+            ));
+        }
+        $wpdb->update($this->tickets_table, $data, ['id' => $ticket_id], null, ['%d']);
+
+        do_action('feuer_kontaktform_message_added', $ticket_id, $direction, $message_id, $raw);
     }
 
     public function message_exists_by_external_id(string $external_id): bool
     {
         global $wpdb;
 
-        $external_id = sanitize_text_field($external_id);
+        $external_id = Feuer_Kontaktform_Support_Mime_Message::clean_message_id($external_id);
         if ($external_id === '') {
             return false;
         }
@@ -1480,6 +1579,75 @@ final class Feuer_Kontaktform_Support_DB
 
     public function get_tickets(int $limit = 100, string $search = '', string $view = 'active', array $filters = []): array
     {
+        $result = $this->query_tickets([
+            'per_page' => max(1, min(500, $limit)),
+            'page' => 1,
+            'search' => $search,
+            'view' => $view,
+            'filters' => $filters,
+            'with_total' => false,
+        ]);
+
+        return $result['items'];
+    }
+
+    /**
+     * Paginated ticket query used by the inbox and the REST API.
+     *
+     * @param array{per_page?:int,page?:int,search?:string,view?:string,filters?:array,with_total?:bool} $args
+     * @return array{items:array<int,array>,total:int}
+     */
+    public function query_tickets(array $args): array
+    {
+        global $wpdb;
+
+        [$where, $where_args] = $this->ticket_where_clause(
+            (string) ($args['search'] ?? ''),
+            (string) ($args['view'] ?? 'active'),
+            is_array($args['filters'] ?? null) ? $args['filters'] : []
+        );
+        $filters = is_array($args['filters'] ?? null) ? $args['filters'] : [];
+        $per_page = max(1, min(500, (int) ($args['per_page'] ?? 50)));
+        $page = max(1, (int) ($args['page'] ?? 1));
+        $order = ($filters['sort'] ?? '') === 'oldest' ? 'ASC' : 'DESC';
+        $order_column = match ((string) ($filters['orderby'] ?? '')) {
+            'updated' => 't.updated_at',
+            'due' => 'COALESCE(t.due_at, \'9999-12-31\')',
+            'priority' => "FIELD(t.priority, 'urgent', 'high', 'normal', 'low')",
+            default => 't.created_at',
+        };
+        if (in_array((string) ($filters['orderby'] ?? ''), ['due', 'priority'], true)) {
+            $order = $order === 'DESC' ? 'ASC' : 'DESC';
+        }
+
+        $sql = "SELECT t.*, d.name AS department_name, d.email AS department_email, p.title AS topic_title, p.email_override AS topic_email, u.display_name AS assigned_user_name
+            FROM {$this->tickets_table} t
+            LEFT JOIN {$this->departments_table} d ON d.id = t.department_id
+            LEFT JOIN {$this->topics_table} p ON p.id = t.topic_id
+            LEFT JOIN {$wpdb->users} u ON u.ID = t.assigned_user_id
+            {$where}
+            ORDER BY {$order_column} {$order}, t.id {$order}
+            LIMIT %d OFFSET %d";
+
+        $rows = $wpdb->get_results($wpdb->prepare($sql, array_merge($where_args, [$per_page, ($page - 1) * $per_page])), ARRAY_A);
+        $items = is_array($rows) ? array_map([$this, 'hydrate_ticket'], $rows) : [];
+
+        $total = count($items);
+        if (! empty($args['with_total'] ?? true)) {
+            $count_sql = "SELECT COUNT(*) FROM {$this->tickets_table} t {$where}";
+            $total = (int) $wpdb->get_var($where_args === [] ? $count_sql : $wpdb->prepare($count_sql, $where_args));
+        }
+
+        return ['items' => $items, 'total' => $total];
+    }
+
+    /**
+     * Builds the shared WHERE clause for ticket lists.
+     *
+     * @return array{0:string,1:array<int,mixed>}
+     */
+    private function ticket_where_clause(string $search, string $view, array $filters): array
+    {
         global $wpdb;
 
         $clauses = [];
@@ -1491,6 +1659,28 @@ final class Feuer_Kontaktform_Support_DB
             $args[] = $view;
         } else {
             $clauses[] = "t.status NOT IN ('spam', 'trash', 'archived')";
+            $status = sanitize_key((string) ($filters['status'] ?? ''));
+            if (in_array($status, ['open', 'in_progress', 'pending', 'quarantined', 'resolved'], true)) {
+                $clauses[] = 't.status = %s';
+                $args[] = $status;
+            } elseif ($status === 'unresolved') {
+                $clauses[] = "t.status IN ('open', 'in_progress', 'quarantined')";
+            }
+        }
+
+        $priority = sanitize_key((string) ($filters['priority'] ?? ''));
+        if (in_array($priority, Feuer_Kontaktform_Support_Desk_Settings::PRIORITIES, true)) {
+            $clauses[] = 't.priority = %s';
+            $args[] = $priority;
+        }
+        $tag = Feuer_Kontaktform_Support_Desk_Settings::normalize_tag((string) ($filters['tag'] ?? ''));
+        if ($tag !== '') {
+            $clauses[] = "EXISTS (SELECT 1 FROM {$this->desk_table('ticket_tags')} tg WHERE tg.ticket_id = t.id AND tg.tag = %s)";
+            $args[] = $tag;
+        }
+        if (! empty($filters['overdue'])) {
+            $clauses[] = "t.status IN ('open', 'in_progress', 'quarantined') AND t.first_response_at IS NULL AND t.due_at IS NOT NULL AND t.due_at < %s";
+            $args[] = current_time('mysql');
         }
 
         if ($search !== '') {
@@ -1509,6 +1699,13 @@ final class Feuer_Kontaktform_Support_DB
                 $args[] = $filter_value;
             }
         }
+        if (! empty($filters['unassigned'])) {
+            $clauses[] = 't.assigned_user_id = 0';
+        }
+        if (! empty($filters['general'])) {
+            // Queue "Allgemein": mail without a department.
+            $clauses[] = 't.department_id = 0';
+        }
         foreach (['date_from' => '>=', 'date_to' => '<='] as $date_key => $operator) {
             $date_value = sanitize_text_field((string) ($filters[$date_key] ?? ''));
             if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_value)) {
@@ -1517,21 +1714,7 @@ final class Feuer_Kontaktform_Support_DB
             }
         }
 
-        $where = 'WHERE ' . implode(' AND ', $clauses);
-
-        $order = ($filters['sort'] ?? '') === 'oldest' ? 'ASC' : 'DESC';
-        $sql = "SELECT t.*, d.name AS department_name, d.email AS department_email, p.title AS topic_title, p.email_override AS topic_email, u.display_name AS assigned_user_name
-            FROM {$this->tickets_table} t
-            LEFT JOIN {$this->departments_table} d ON d.id = t.department_id
-            LEFT JOIN {$this->topics_table} p ON p.id = t.topic_id
-            LEFT JOIN {$wpdb->users} u ON u.ID = t.assigned_user_id
-            {$where}
-            ORDER BY t.created_at {$order}
-            LIMIT %d";
-
-        $args[] = max(1, min(500, $limit));
-        $rows = $wpdb->get_results($wpdb->prepare($sql, $args), ARRAY_A);
-        return is_array($rows) ? array_map([$this, 'hydrate_ticket'], $rows) : [];
+        return ['WHERE ' . implode(' AND ', $clauses), $args];
     }
 
     public function count_tickets_by_view(string $view): int
@@ -1601,6 +1784,7 @@ final class Feuer_Kontaktform_Support_DB
         }
 
         $this->delete_ticket_uploads((array) ($ticket['fields'] ?? []));
+        $this->delete_desk_data($ticket_id);
         $this->log('ticket_deleted_permanently', 'ticket', 0, ['ticket_code' => (string) $ticket['ticket_code']]);
         return true;
     }
@@ -1646,11 +1830,17 @@ final class Feuer_Kontaktform_Support_DB
         if ($ticket_id <= 0 || ! $this->get_ticket($ticket_id) || ($user_id > 0 && ! get_user_by('id', $user_id))) {
             return false;
         }
+        $previous = (int) $wpdb->get_var($wpdb->prepare("SELECT assigned_user_id FROM {$this->tickets_table} WHERE id = %d", $ticket_id));
         $updated = $wpdb->update($this->tickets_table, ['assigned_user_id' => max(0, $user_id), 'updated_at' => current_time('mysql')], ['id' => $ticket_id], ['%d', '%s'], ['%d']);
         if ($updated === false) {
             return false;
         }
         $this->log('ticket_assigned', 'ticket', $ticket_id, ['assigned_user_id' => $user_id, 'actor_id' => $actor_id]);
+        if ($previous !== max(0, $user_id)) {
+            $user = $user_id > 0 ? get_user_by('id', $user_id) : null;
+            $this->add_event($ticket_id, $actor_id, 'assigned', ['user_id' => max(0, $user_id), 'user_name' => $user ? (string) $user->display_name : '']);
+            do_action('feuer_kontaktform_ticket_assigned', $ticket_id, max(0, $user_id), $actor_id);
+        }
         return true;
     }
 
@@ -1706,6 +1896,7 @@ final class Feuer_Kontaktform_Support_DB
         $tickets = $this->get_tickets_by_email($email, 500);
         foreach ($tickets as $ticket) {
             $this->delete_ticket_uploads((array) ($ticket['fields'] ?? []));
+            $this->delete_desk_data((int) $ticket['id'], true);
 
             $wpdb->update($this->tickets_table, [
                 'sender_name' => 'Anonymisiert',
@@ -2181,10 +2372,12 @@ final class Feuer_Kontaktform_Support_DB
         $row['captcha_required'] = ! empty($row['captcha_required']);
         $row['delivery_attempts'] = (int) ($row['delivery_attempts'] ?? 0);
         $row['delivery_status'] = (string) ($row['delivery_status'] ?? 'pending');
+        $row['priority'] = Feuer_Kontaktform_Support_Desk_Settings::normalize_priority((string) ($row['priority'] ?? 'normal'));
+        $row['held_status'] = (string) ($row['held_status'] ?? '');
         $row['fields'] = is_array($decoded) ? $decoded : [];
 
         if ($row['origin'] === 'direct_email') {
-            $row['department_name'] = (string) ($row['department_name'] ?: 'Direkte E-Mail');
+            $row['department_name'] = (string) ($row['department_name'] ?: ($row['department_id'] === 0 ? 'Allgemein' : 'Direkte E-Mail'));
             $row['department_email'] = (string) ($row['department_email'] ?: ($row['delivery_recipient'] ?? ''));
             $row['topic_title'] = (string) ($row['topic_title'] ?: 'E-Mail-Anfrage');
             $row['topic_email'] = (string) ($row['topic_email'] ?: ($row['delivery_recipient'] ?? ''));

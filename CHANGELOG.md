@@ -2,6 +2,122 @@
 
 
 
+## [3.10.0] - 2026-12-14
+
+### Alles im neuen Stil
+- Verwaltung: Startseite, klassische Anfragenliste, Abteilungen & Themen, Einstellungen, Telegram, Protokolle und Design-Seite nutzen jetzt dasselbe Design wie Ticket-Desk und Übersicht (WordPress-Stil, Akzentfarbe aus dem Admin-Farbschema). Neue Datei `assets/css/fk-classic.css`.
+- Startseite mit Kopfbereich (offene Anfragen, Feuerwehrauto mit Brief) und Kacheln für alle Bereiche inkl. Ticket-Desk, Übersicht und Automatisierung.
+- Reiter mit gleitender Markierung, leere Ansichten mit Brief-Motiv, weiche Seitenwechsel. Spam/Archiv/Papierkorb in der klassischen Liste fliegen sichtbar in den passenden Reiter; Antworten werden mit der Versand-Animation verschickt.
+
+### Einfache Kontaktform
+- Neuer Shortcode `[feuer-kontaktform-einfach]` (optional `department="…"`, `topic="…"`) und Design „Einfaches Formular“ in den Einstellungen. Alle Eingabefelder sind sofort sichtbar; der Absender wählt nur Abteilung und Thema. Zusatzfelder des Themas blenden sich ein, schon eingegebene Werte bleiben erhalten. Zuordnung, Prüfungen und Versand laufen wie bei der Schrittform.
+- Rückmeldung wählbar: per E-Mail oder Rückruf (dann ist die Telefonnummer Pflicht). Der Wunsch steht in der Benachrichtigung als „Gewünschte Rückmeldung“.
+- Effekte: Felder blenden gestaffelt ein, schwebende Beschriftungen, Unterstrich beim Tippen, Haken bei gültiger Eingabe, mitwachsendes Nachrichtenfeld mit Zeichenzähler, Rütteln bei Fehlern.
+- Versand: Feuerwehrauto-Animation, Versandstatus in drei Stufen (verpackt, gespeichert, zugestellt), danach Bestätigung mit Anfrage-Nr. und Knopf „Status ansehen“.
+- Neue Dateien `assets/css/fk-simple.css` und `assets/js/fk-simple.js`. Alles ohne Animation bei „Bewegung reduzieren“.
+
+### Statusseite und Schrittform
+- Statusseite im selben Look (Luftpost-Rand, weiche Felder, runde Knöpfe, Fortschritt füllt sich sichtbar).
+- Schrittform mit Luftpost-Rand, runden Knöpfen und weichem Schrittwechsel.
+
+### Behoben
+- Der Status-Link direkt nach dem Absenden (und in der ersten Auto-Antwort) war ungültig, weil das Eingangsdatum fehlte.
+
+## [3.9.1] - 2026-12-13
+
+### Post-Motiv statt 3D
+- Versand mit Feuerwehrauto: Nach dem Senden wird der Brief gefaltet und in einen Umschlag gesteckt, die Lasche schließt sich, ein Feuerwehrauto fährt vor, der Umschlag fällt auf die Ladefläche und das Auto fährt davon. Gilt für Antworten im Ticket-Desk, Nachrichten auf der Statusseite und das Kontaktformular. Schlägt das Senden fehl, öffnet sich der Umschlag wieder. Die Animation verzögert nichts und entfällt bei „Bewegung reduzieren“.
+- Statusseite: Nachrichten werden ohne Neuladen der Seite gesendet (ohne JavaScript wie bisher). Der 3D-Pfad ist entfernt; die vier Schritte zeigen jetzt Brief-Symbole (Umschlag, geöffneter Brief, Antwort, Haken), der aktuelle Schritt bewegt sich leicht.
+- Ticket-Desk: leere Ansichten zeigen einen Brief, der aus dem Umschlag schaut, bzw. einen Umschlag mit Haken.
+- Übersicht: Kopfbereich mit Feuerwehrauto, auf das ein Brief geflogen kommt, statt Lagerfeuer.
+- three.js und die 3D-Szenen sind entfernt (`fk-scene.js`, `fk-scenes.js`, `assets/vendor/three/`); neu ist nur `fk-mail.js` (ca. 20 KB, keine Abhängigkeiten).
+
+## [3.9.0] - 2026-12-13
+
+### E-Mail-Eingang nach Abteilungen
+- Ein gemeinsames Ticket-Postfach für allgemeine Anfragen. E-Mails an eine Plus-Adresse (z. B. `support+vertrieb@…`) landen direkt bei der Abteilung mit diesem Kurznamen/Slug; die Abteilung bekommt die Benachrichtigung mit dem geschützten Link. Ohne bekannte Plus-Adresse landet die E-Mail in der Warteschlange „Allgemein“ (wie bisher in Quarantäne, ohne Autoantwort) und die Personen aus der Benachrichtigungsliste bzw. der Website-Administrator erhalten eine Nachricht.
+- Weiterleiten mit einem Klick: Administratoren wählen im Ticket-Desk die Abteilung einer Anfrage. Die neue Abteilung erhält die Anfrage mit Link (der alte Link wird ungültig), eine Anfrage aus „Allgemein“ wird dabei geöffnet. Wechsel und Benachrichtigung stehen im Verlauf.
+- Abteilungen antworten per E-Mail oder über den Link; beides landet im selben Verlauf. Neu: Antworten von Teammitgliedern mit WordPress-Konto werden über die sichere Antwortadresse ebenfalls angenommen, nicht nur von der Abteilungsadresse.
+- Ticket-Desk: Filter „Allgemein“ für Anfragen ohne Abteilung. REST-API: `POST /tickets/{id}/department` und Listenfilter `general`.
+- E-Mail-Import unverändert: Importierte E-Mails bleiben im Postfach ungelesen.
+
+### Bewegung und Übergänge
+- Neue Bewegungsbibliothek `fk-motion.js` / `fk-motion.css` ohne Build-Schritt (Web Animations API). Alle Bewegungen sind kurz und entfallen bei „Bewegung reduzieren“ im Betriebssystem.
+- In den Papierkorb, ins Archiv oder in den Spam gelegte Anfragen werden sichtbar zusammengedrückt und in den passenden Eintrag der linken Navigation geworfen; der Eintrag wackelt kurz und färbt sich, die Lücke in der Liste schließt sich weich. Lehnt der Server ab, kehrt die Zeile zurück. Gilt für einzelne Anfragen und Massenaktionen.
+- Neue Anfragen und neue Nachrichten des Absenders gleiten oben in die Liste und leuchten kurz auf; dazu erscheint ein Hinweis mit „Öffnen“. Die Liste wird alle 30 statt 60 Sekunden aktualisiert, die geöffnete Anfrage ebenfalls. Verschobene Zeilen gleiten an ihren neuen Platz, wegfallende Zeilen klappen zu.
+- Neue Einträge im Verlauf (eigene Antwort, Notiz, Antwort des Absenders) gleiten ein und werden ins Bild gerollt.
+- Weiche Übergänge zwischen den Ansichten des Ticket-Desks, beim Öffnen einer Anfrage, zwischen den Reitern der Automatisierung (mit gleitender Unterstreichung) und zwischen den Seiten Ticket-Desk, Übersicht und Automatisierung (View Transitions, wo der Browser sie kann).
+- Dialoge blenden ein, Hinweise gleiten ein und wieder hinaus, Zähler pulsieren beim Anstieg, Diagrammbalken und Kennzahlen der Übersicht bauen sich auf.
+- Gelöschte Regeln und Textbausteine in der Automatisierung schrumpfen und fallen heraus.
+
+### 3D-Grafiken (three.js)
+- three.js r187 liegt verkleinert im Plugin (`assets/vendor/three/`, MIT-Lizenz, ca. 584 KB, gzip ca. 147 KB) – kein CDN, kein Build-Schritt für das Plugin.
+- Übersicht: neuer Kopfbereich mit kleinem Lagerfeuer und aufsteigenden Funken; Zusammenfassung „x Anfragen warten auf eine Antwort“.
+- Ticket-Desk: schwebender Brief bei „Keine Anfrage ausgewählt“, drehendes Häkchen bei leeren Ansichten wie „Alles erledigt“.
+- Statusseite für Absender: Fortschritt der Anfrage in vier Schritten (Eingegangen, In Bearbeitung, Antwort von uns, Erledigt), als 3D-Pfad mit leuchtendem aktuellem Schritt. Ohne 3D bleibt eine schlichte Schrittleiste.
+- three.js wird erst geladen, wenn eine solche Grafik sichtbar wird, und nur mit WebGL; nicht bei „Bewegung reduzieren“, Datensparmodus oder sehr schwachen Geräten. Die Grafiken laufen nur, solange sie zu sehen sind.
+
+### Darstellung
+- Auswahlfelder im Ticket-Desk, in der Übersicht und der Automatisierung zeigen wieder den Pfeil (fehlte seit 3.7.0).
+- Filterleiste des Ticket-Desks: abgeschnittene Sortierung „Zuletzt aktualisier…“ behoben; die Sortierung steht jetzt kompakt über der Liste.
+- Linke Navigation breiter, „Wartet auf Rückmeldung“ wird nicht mehr abgeschnitten; Fußbereich mit „Meine Benachrichtigungen“, „Tastenkürzel“ und „Klassische Ansicht“ einheitlich gestaltet.
+- Handy: leerer Fußbereich und große Lücke unter der Navigation entfernt; Kopfzeile der Nachrichten bricht sauber um; Reiter der Automatisierung lassen sich seitlich wischen statt zweizeilig umzubrechen; Kennzahlen der Übersicht zweispaltig.
+- Zeilen der Anfrageliste: gleichmäßiger Abstand bei „Name · Abteilung“; Prioritätsmarke hat einen Text für Screenreader und einen Tooltip.
+- „Löschen“ in der Automatisierung ist als gefährliche Aktion rot gekennzeichnet.
+
+### Fehler behoben
+- Übersicht: „Offen“ zeigte mehr Anfragen als die Ansicht „Offen“ im Ticket-Desk, weil wartende Anfragen mitgezählt wurden.
+- Übersicht: „Antwortfrist eingehalten“ zählte offene Anfragen, deren Frist noch läuft, als verfehlt.
+- Ticket-Desk: „Rückgängig“ nach dem Wiederherstellen mehrerer Anfragen aus Archiv, Spam oder Papierkorb stellte sie erneut wieder her, statt sie zurückzulegen.
+- Ticket-Desk: „Rückgängig“ lud nach einem Wechsel der Anfrage die falsche Detailansicht neu.
+
+### Geprüft
+- E-Mail-Import gegen einen Test-IMAP-Server: Postfach wird mit EXAMINE geöffnet, Nachrichten mit BODY.PEEK geladen, beide bleiben ungelesen; zweiter Lauf importiert nichts doppelt.
+
+## [3.8.0] - 2026-12-13
+
+- Neue Seite Kontaktform → Übersicht: Kennzahlen für jetzt (offen, warten auf Antwort, Frist überschritten, nicht zugewiesen, wartet auf Rückmeldung) mit Sprung in den Ticket-Desk; Auswertung für 7 Tage, 30 Tage, 90 Tage oder 12 Monate mit neuen und erledigten Anfragen, Median der ersten Antwort, eingehaltener Antwortfrist, Verlauf als Diagramm sowie Aufteilung nach Abteilung, zuständiger Person, Eingangsweg und Priorität.
+- Neue Seite Kontaktform → Automatisierung: Regeln (Wenn neue Anfrage oder Antwort des Absenders, Bedingungen auf Betreff, Nachricht, Absender, Abteilung, Thema und Eingangsweg; Aktionen Zuweisen, Priorität, Schlagwort, Status), Textbausteine, Bürozeiten mit Feiertagen, Abwesenheitsnotiz außerhalb der Bürozeiten (höchstens eine je Absender und Tag), Antwortfristen, automatisches Schließen, Archivieren und Leeren des Papierkorbs. Jede automatische Änderung steht im Verlauf der Anfrage.
+- Neuer stündlicher Hintergrundlauf für Fristen und Aufräumen; überschrittene Antwortfristen werden einmalig gemeldet.
+- Statusseite für Absender: Link mit geheimem Schlüssel in Antwort-E-Mails (Platzhalter `{status_url}` und Schaltfläche „Anfrage online ansehen und antworten“), Verlauf ohne interne Notizen, Antworten direkt auf der Seite (mit Spam-Schutz und Begrenzung) und Abruf des Links per Anfrage-Nr. und E-Mail-Adresse. Als Shortcode `[feuer-kontaktform-status]` auf einer eigenen Seite oder ohne Seite über eine eingebaute Ausweichseite. Die Seite wird nicht zwischengespeichert und nicht indexiert.
+- Persönliche Benachrichtigungen („Meine Benachrichtigungen“ im Ticket-Desk und in der Übersicht): Jede Person wählt je Ereignis (neue Anfrage, Antwort des Absenders, mir zugewiesen, Frist überschritten) die Wege E-Mail, Telegram, Browser (Web-Push) und Signal; mit Testnachricht. Nachrichten enthalten nur Nummer, Betreff und Abteilung.
+- Web-Push im Browser ohne fremdes Konto (eigene VAPID-Schlüssel, verschlüsselte Nachrichten, Service Worker); abgelaufene Browser-Anmeldungen werden automatisch entfernt. Benötigt HTTPS.
+- Signal als optionaler Weg über einen eigenen signal-cli-REST-Server. Standardmäßig aus; Einschalten erst nach Bestätigung des Risikos, dass Signal die Absendernummer sperren kann.
+- Zuweisungen werden im Verlauf festgehalten und lösen die Benachrichtigung „Mir zugewiesen“ aus.
+- REST-API: neue Endpunkte `/reports`, `/desk-settings`, `/notification-channels`, `/me/notifications`, `/me/notifications/test` und `/me/push-subscriptions`; die Anfrage-Details enthalten den Link zur Statusseite.
+- Deinstallation entfernt auch die neuen Einstellungen, persönlichen Benachrichtigungen und den Hintergrundlauf.
+- E-Mail-Import unverändert: Importierte E-Mails bleiben im Postfach ungelesen.
+
+## [3.7.1] - 2026-12-12
+
+- E-Mail-Import markiert Nachrichten nicht mehr als gelesen: Das Postfach wird nur lesend geöffnet (IMAP EXAMINE), importierte E-Mails bleiben im Mailprogramm ungelesen. Wer das alte Verhalten möchte, aktiviert unter Einstellungen → Ticket-Postfach „Importierte E-Mails im Postfach als gelesen markieren“.
+- Doppelte Importe ausgeschlossen, auch wenn E-Mails ungelesen bleiben: Der Import arbeitet nach dem ersten Lauf nur noch mit der zuletzt verarbeiteten UID; der erste Lauf mit vielen ungelesenen E-Mails wird in Paketen fortgesetzt statt immer wieder dieselben 20 Nachrichten zu prüfen.
+- Fehler behoben: Der Ausweichweg über PHP-IMAP setzte beim Abruf der Kopfzeilen versehentlich das Gelesen-Kennzeichen.
+- Neue Kunden-Antworten sind sofort sichtbar: Zähler „unbeantwortet“ am Menüpunkt Kontaktform und Ticket-Desk; im Ticket-Desk sind Anfragen fett hervorgehoben, wenn das Team antworten muss, und mit „Neue Nachricht“ markiert, wenn der Absender nach der letzten Antwort erneut geschrieben hat.
+- Fehler behoben: Seiten mit dem Shortcode ohne Attribute (z. B. `[feuer-kontaktform]`) brachen mit einem kritischen Fehler ab.
+
+## [3.7.0] - 2026-12-12
+
+- Neuer Ticket-Desk (Kontaktform → Ticket-Desk): Posteingang mit Ansichten (offen, mir zugewiesen, nicht zugewiesen, überfällig, wartet auf Rückmeldung, erledigt, Archiv, Spam, Papierkorb) und Zählern, Suche, Filtern nach Abteilung, Priorität und Schlagwort, Sortierung nach Frist oder Priorität, Detailansicht mit Verlauf, Notizen, Änderungen und Anhängen, Antworten mit Textbausteinen und Folgestatus, Massenaktionen, Rückgängig-Funktion und Tastenkürzeln (j/k, r, n, e, x, /, ?). Die klassische Anfragen-Ansicht bleibt erhalten.
+- REST-API `feuer-kontaktform/v1` für den neuen Ticket-Desk: paginierte Anfrageliste mit Filtern, Detailansicht mit Verlauf und Notizen, Statuswechsel, Archiv und Wiederherstellung, Zuständigkeit, interne Notizen, Antworten und Massenaktionen. Dokumentation in `docs/rest-api.md`.
+- Statusregeln für Anfragen in einem eigenen Dienst gebündelt; Berechtigungsprüfung als wiederverwendbare Klasse.
+- Anfrageliste kann seitenweise abgefragt werden (Grundlage für die neue Posteingangsansicht).
+- Design-System: zentrale Tokens (`fk-tokens.css`) im nativen WordPress-Stil – Akzentfarbe folgt dem Admin-Farbschema; Komponentenbibliothek (`fk-components.css`) mit Schaltflächen, Status- und Prioritätskennzeichen, Karten, Kennzahlen, Feldern, Reitern, Anfragezeilen, Verlauf, Hinweisen und Leerzuständen; Übersichtsseite unter Kontaktform → Design-System.
+- Drei widersprüchliche Farbdefinitionen im Admin-CSS und zwei im Frontend-CSS durch die zentralen Tokens ersetzt; das öffentliche Formular behält das Feuerwehr-Rot.
+- Release-Skript packt die neuen Stylesheets mit ein.
+- Ticket-Modell erweitert: Priorität (niedrig bis dringend), Frist für die erste Antwort nach Priorität (optional nur in Bürozeiten), Schlagwörter, Ereignisverlauf je Anfrage, neuer Status „Wartet auf Rückmeldung“ sowie Zeitpunkte für erste Antwort, Erledigung und letzte Aktivität.
+- Wiederherstellen aus Spam, Papierkorb oder Archiv führt eine Anfrage in den Status zurück, den sie vorher hatte.
+- Schreibt der Absender erneut, wird eine wartende, erledigte oder archivierte Anfrage automatisch wieder geöffnet.
+- REST-API: Filter nach Priorität, Schlagwort und überfälligen Anfragen, Sortierung nach Frist und Priorität, Endpunkte für Priorität und Schlagwörter.
+- Datenbank-Upgrade auf 3.7.0 befüllt die neuen Felder für bestehende Anfragen.
+- E-Mail-Import ohne PHP-IMAP-Erweiterung: eingebauter IMAP-Client (SSL, STARTTLS oder unverschlüsselt) mit eigenem MIME-Parser; PHP-IMAP wird nur noch als Ausweichweg genutzt. Damit läuft der Import auch unter PHP 8.4.
+- Der Import merkt sich pro Postfach die zuletzt verarbeitete Nachricht (UID) und übernimmt neue E-Mails auch dann, wenn sie im Mailprogramm schon gelesen wurden; parallele Abrufe werden gesperrt.
+- E-Mail-Anhänge werden geschützt gespeichert (bis 10 MB, höchstens 10 je Nachricht, keine ausführbaren Dateien) und sind im Ticket-Desk nur für angemeldete Teammitglieder abrufbar; kleine Signaturbilder werden übersprungen.
+- Antworten ohne Anfrage-Nr. werden über In-Reply-To/References der richtigen Anfrage zugeordnet, wenn sie vom ursprünglichen Absender stammen; ausgehende Antworten setzen diese Kopfzeilen.
+- Fehler behoben: Die Maskierung von IP-Adressen in den Protokollen war wegen eines fehlerhaften regulären Ausdrucks wirkungslos und erzeugte PHP-Warnungen.
+- Fehler behoben: Message-IDs wurden beim Import verworfen, weil sie wie HTML-Tags bereinigt wurden.
+- Unit-Tests (PHPUnit) und GitHub-Actions-CI für PHP 8.1 bis 8.4 mit PHPStan und PHPCS ergänzt; Tests und CI-Dateien werden nicht in das Release-ZIP gepackt.
+
 ## [3.6.8] - 2026-11-17
 
 - Proprietäre Lizenz mit persönlicher Nutzungserlaubnis ergänzt und in Plugin-Metadaten ausgewiesen.

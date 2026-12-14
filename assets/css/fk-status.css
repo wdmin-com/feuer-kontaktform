@@ -1,0 +1,99 @@
+/*
+ * Feuer-Kontaktform – status page for the people who sent a request
+ * (shortcode [feuer-kontaktform-status] and the fallback page).
+ * Uses the Feuerwehr brand tokens like the public contact form.
+ */
+
+.fk-status { box-sizing: border-box; max-width: 720px; margin: 0 auto; color: var(--fk-brand-ink, #182337); font-size: 16px; line-height: 1.55; }
+.fk-status *, .fk-status *::before, .fk-status *::after { box-sizing: inherit; }
+.fk-status__eyebrow { margin: 0 0 4px; color: var(--fk-brand-red, #a91d32); font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.fk-status__title { margin: 0 0 16px; font-size: 1.5em; line-height: 1.25; }
+.fk-status__heading { margin: 28px 0 12px; font-size: 1.1em; }
+
+.fk-status__state { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--fk-brand-line, #dce3eb); border-left: 4px solid var(--fk-status-open, #0a4b78); border-radius: 8px; background: #fff; }
+.fk-status__state strong { font-size: 1.05em; }
+.fk-status__state span { color: var(--fk-brand-muted, #607087); }
+.fk-status__state--in_progress { border-left-color: var(--fk-status-progress, #4f2b8f); }
+.fk-status__state--pending { border-left-color: var(--fk-color-warning, #dba617); }
+.fk-status__state--resolved, .fk-status__state--archived { border-left-color: var(--fk-color-success, #00a32a); }
+
+.fk-status__facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 16px 0 0; }
+.fk-status__facts div { margin: 0; }
+.fk-status__facts dt { color: var(--fk-brand-muted, #607087); font-size: 13px; }
+.fk-status__facts dd { margin: 0; font-weight: 600; }
+
+.fk-status__messages { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.fk-status__message { margin: 0 32px 0 0; padding: 12px 14px; border: 1px solid var(--fk-brand-line, #dce3eb); border-radius: 8px; background: #fff; }
+.fk-status__message--team { margin: 0 0 0 32px; background: var(--fk-brand-soft, #f5f7fa); }
+.fk-status__meta { margin: 0 0 6px; color: var(--fk-brand-muted, #607087); font-size: 13px; }
+.fk-status__body { overflow-wrap: anywhere; }
+
+.fk-status__form { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
+.fk-status__label { font-weight: 600; }
+.fk-status__form input, .fk-status__form textarea { width: 100%; padding: 10px 12px; border: 1px solid #8c8f94; border-radius: 6px; background: #fff; color: inherit; font: inherit; }
+.fk-status__form input:focus, .fk-status__form textarea:focus { border-color: var(--fk-brand-red, #a91d32); outline: 2px solid transparent; box-shadow: 0 0 0 2px rgba(169, 29, 50, .25); }
+.fk-status__hint { margin: 0; color: var(--fk-brand-muted, #607087); font-size: 13px; }
+.fk-status__button { align-self: flex-start; min-height: 44px; padding: 10px 20px; border: 0; border-radius: 6px; background: var(--fk-brand-red, #a91d32); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.fk-status__button:hover { background: var(--fk-brand-red-dark, #831428); }
+.fk-status__button:focus-visible { outline: 3px solid var(--fk-brand-ink, #182337); outline-offset: 2px; }
+.fk-status__hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+.fk-status__notice { margin: 16px 0; padding: 12px 14px; border-radius: 6px; border-left: 4px solid; }
+.fk-status__notice--success { border-color: #00a32a; background: #edfaef; color: #00631a; }
+.fk-status__notice--error { border-color: #d63638; background: #fcf0f1; color: #8a2424; }
+
+.fk-status-standalone { margin: 0; padding: 32px 16px; background: var(--fk-brand-soft, #f5f7fa); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.fk-status-standalone main { max-width: 760px; margin: 0 auto; padding: 24px; border-radius: 10px; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .08); }
+
+@media (max-width: 600px) {
+  .fk-status__message, .fk-status__message--team { margin: 0; }
+}
+
+/* Progress of the request: four steps with mail icons (3.9.1). */
+.fk-status__progress { margin: 4px 0 18px; }
+.fk-status__steps { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 0; list-style: none; }
+.fk-status__step { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; color: var(--fk-brand-muted, #607087); font-size: 13px; line-height: 1.3; text-align: center; }
+.fk-status__step::before { content: ""; position: absolute; top: 20px; left: -50%; right: 50%; height: 3px; border-radius: 2px; background: var(--fk-brand-line, #dce3eb); }
+.fk-status__step:first-child::before { display: none; }
+.fk-status__step--done::before, .fk-status__step--current::before { background: var(--fk-brand-red, #a91d32); }
+.fk-status__icon { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 2px solid var(--fk-brand-line, #dce3eb); border-radius: 50%; background: #fff; color: var(--fk-brand-muted, #8592a3); }
+.fk-status__icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.fk-status__step--done .fk-status__icon { border-color: var(--fk-brand-red, #a91d32); color: var(--fk-brand-red, #a91d32); background: #fff5f6; }
+.fk-status__step--current .fk-status__icon { border-color: var(--fk-brand-red, #a91d32); background: var(--fk-brand-red, #a91d32); color: #fff; animation: fk-status-bob 2.6s ease-in-out infinite; }
+.fk-status__step--current { color: var(--fk-brand-ink, #182337); font-weight: 700; }
+@keyframes fk-status-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@media (max-width: 480px) { .fk-status__step { font-size: 11px; } .fk-status__icon { width: 36px; height: 36px; } .fk-status__step::before { top: 17px; } }
+@media (prefers-reduced-motion: reduce) { .fk-status__step--current .fk-status__icon { animation: none; } }
+
+/* 3.10.0: gleicher Look wie die einfache Kontaktform (Luftpost-Rand, weiche Felder, runde Knöpfe, ruhige Einblendungen). */
+.fk-status-standalone { padding: 40px 16px; background: radial-gradient(1200px 400px at 50% -120px, color-mix(in srgb, var(--fk-brand-red, #a91d32) 9%, transparent), transparent), var(--fk-brand-soft, #f5f7fa); }
+.fk-status-standalone main { position: relative; overflow: hidden; padding: clamp(22px, 4vw, 40px); border: 1px solid var(--fk-brand-line, #dce3eb); border-radius: 16px; box-shadow: 0 1px 2px rgba(24, 35, 55, .05), 0 18px 48px rgba(24, 35, 55, .08); }
+.fk-status-standalone main::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: repeating-linear-gradient(135deg, var(--fk-brand-red, #a91d32) 0 14px, #fff 14px 20px, #2b5fb3 20px 34px, #fff 34px 40px); }
+.fk-status__title { font-weight: 600; }
+.fk-status__eyebrow { font-weight: 600; letter-spacing: .08em; font-size: 12px; }
+.fk-status > * { animation: fk-status-rise .45s cubic-bezier(.2, .8, .2, 1) both; }
+.fk-status > :nth-child(2) { animation-delay: 60ms; }
+.fk-status > :nth-child(3) { animation-delay: 120ms; }
+.fk-status > :nth-child(4) { animation-delay: 180ms; }
+.fk-status > :nth-child(5) { animation-delay: 240ms; }
+.fk-status > :nth-child(n+6) { animation-delay: 300ms; }
+.fk-status__step::before { transform-origin: 0 50%; }
+.fk-status__step--done::before, .fk-status__step--current::before { animation: fk-status-line .6s .25s cubic-bezier(.2, .8, .2, 1) both; }
+.fk-status__state { border-radius: 10px; }
+.fk-status__message { border-radius: 12px 12px 12px 4px; animation: fk-status-rise .4s cubic-bezier(.2, .8, .2, 1) both; }
+.fk-status__message--team { border-radius: 12px 12px 4px 12px; border-color: color-mix(in srgb, var(--fk-brand-red, #a91d32) 18%, var(--fk-brand-line, #dce3eb)); background: color-mix(in srgb, var(--fk-brand-red, #a91d32) 4%, #fff); }
+.fk-status__form input, .fk-status__form textarea { min-height: 50px; padding: 12px 14px; border: 1px solid var(--fk-brand-line, #dce3eb); border-radius: 10px; background: var(--fk-brand-soft, #f5f7fa); transition: border-color .18s, background-color .18s, box-shadow .18s; }
+.fk-status__form input:hover, .fk-status__form textarea:hover { border-color: #b9c4d0; }
+.fk-status__form input:focus, .fk-status__form textarea:focus { border-color: color-mix(in srgb, var(--fk-brand-red, #a91d32) 55%, var(--fk-brand-line, #dce3eb)); background: #fff; box-shadow: inset 0 -2px 0 var(--fk-brand-red, #a91d32), 0 0 0 4px color-mix(in srgb, var(--fk-brand-red, #a91d32) 12%, transparent); }
+.fk-status__label { margin-top: 6px; font-size: 15px; }
+.fk-status__button { display: inline-flex; gap: 8px; align-items: center; min-height: 48px; margin-top: 6px; padding: 12px 24px; border-radius: 999px; font-weight: 600; box-shadow: 0 6px 16px color-mix(in srgb, var(--fk-brand-red, #a91d32) 30%, transparent); transition: background-color .18s, transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s; }
+.fk-status__button::before { content: ""; width: 18px; height: 18px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 6.5h18v11H3zM3 7l9 6.5L21 7' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 6.5h18v11H3zM3 7l9 6.5L21 7' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+.fk-status__button:hover { transform: translateY(-1px); }
+.fk-status__button:active { transform: scale(.98); }
+.fk-status__notice { border-radius: 10px; animation: fk-status-rise .35s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes fk-status-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fk-status-line { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .fk-status > *, .fk-status__message, .fk-status__notice, .fk-status__step::before { animation: none !important; }
+  .fk-status__button { transition: none; }
+}

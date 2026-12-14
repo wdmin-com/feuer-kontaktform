@@ -442,13 +442,18 @@ document.addEventListener('DOMContentLoaded', function () {
     setMessage(form, '', '');
     show(overlay, true);
 
-    fetch(form.getAttribute('data-ajax-url'), {
+    var request = fetch(form.getAttribute('data-ajax-url'), {
       method: 'POST',
       credentials: 'same-origin',
       body: data
     }).then(function (response) {
       return response.json();
-    }).then(function (json) {
+    });
+    // Versand-Animation (fk-mail.js): Brief in den Umschlag, Feuerwehrauto holt ihn ab.
+    if (window.fkMail) {
+      request = window.fkMail.send(form, request, function (json) { return !!(json && json.success); });
+    }
+    request.then(function (json) {
       var payload = json && json.data ? json.data : {};
       if (json && json.success) {
         var ticketNumber = form.querySelector('[data-success-ticket]');

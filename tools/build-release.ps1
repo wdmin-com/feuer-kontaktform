@@ -66,12 +66,12 @@ function Should-Exclude {
     $segments = $relative.Split('/')
 
     foreach ($segment in $segments) {
-        if ($segment -in @('.git', '.idea', '.vscode', 'node_modules', 'vendor', 'release', 'Version', 'tools', 'config', 'docs', 'templates')) {
+        if ($segment -in @('.git', '.idea', '.vscode', 'node_modules', 'vendor', 'release', 'Version', 'tools', 'config', 'docs', 'templates', 'tests', '.github')) {
             return $true
         }
     }
 
-    if ($File.Name -in @('.DS_Store', 'Thumbs.db', '.gitignore', '.gitattributes', 'composer.json', 'composer.lock', 'phpcs.xml.dist', 'phpstan.neon.dist', 'contactform.txt', "$pluginSlug.zip")) {
+    if ($File.Name -in @('.DS_Store', 'Thumbs.db', '.gitignore', '.gitattributes', 'composer.json', 'composer.lock', 'phpcs.xml.dist', 'phpstan.neon.dist', 'phpunit.xml.dist', 'contactform.txt', "$pluginSlug.zip")) {
         return $true
     }
 
@@ -86,12 +86,12 @@ function Should-Exclude {
     }
 
     if ($relative.StartsWith('assets/css/', [System.StringComparison]::OrdinalIgnoreCase) -and
-        $File.Name -notin @('support-admin.css', 'support-frontend.css', 'support-admin-design.css', 'support-frontend-design.css')) {
+        $File.Name -notin @('fk-tokens.css', 'fk-components.css', 'fk-desk.css', 'fk-status.css', 'fk-motion.css', 'fk-classic.css', 'fk-simple.css', 'support-admin.css', 'support-frontend.css', 'support-admin-design.css', 'support-frontend-design.css')) {
         return $true
     }
 
     if ($relative.StartsWith('assets/js/', [System.StringComparison]::OrdinalIgnoreCase) -and
-        $File.Name -notin @('support-admin.js', 'support-frontend.js')) {
+        $File.Name -notin @('support-admin.js', 'support-frontend.js', 'fk-ui.js', 'fk-desk.js', 'fk-notify.js', 'fk-dashboard.js', 'fk-automation.js', 'fk-push-sw.js', 'fk-motion.js', 'fk-mail.js', 'fk-simple.js')) {
         return $true
     }
 

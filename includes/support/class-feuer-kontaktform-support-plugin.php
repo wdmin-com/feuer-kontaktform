@@ -13,6 +13,15 @@ final class Feuer_Kontaktform_Support_Plugin
     private Feuer_Kontaktform_Support_Frontend $frontend;
     private Feuer_Kontaktform_Support_Inbound $inbound;
     private Feuer_Kontaktform_Support_Telegram $telegram;
+    private Feuer_Kontaktform_Support_Rest $rest;
+    private Feuer_Kontaktform_Support_Ticket_Service $tickets;
+    private Feuer_Kontaktform_Support_Desk_Page $desk_page;
+    private Feuer_Kontaktform_Support_Automation $automation;
+    private Feuer_Kontaktform_Support_Notifications $notifications;
+    private Feuer_Kontaktform_Support_Status_Page $status_page;
+    private Feuer_Kontaktform_Support_Rest_Desk $rest_desk;
+    private Feuer_Kontaktform_Support_Routing $routing;
+    private Feuer_Kontaktform_Support_Rest_Routing $rest_routing;
 
     public function __construct(
         private Feuer_Kontaktform_Support_DB $db,
@@ -23,6 +32,22 @@ final class Feuer_Kontaktform_Support_Plugin
         $this->telegram = new Feuer_Kontaktform_Support_Telegram($this->db, $this->mailer);
         $this->admin = new Feuer_Kontaktform_Support_Admin($this->db, $this->mailer, $this->inbound, $this->updater);
         $this->frontend = new Feuer_Kontaktform_Support_Frontend($this->db, $this->mailer);
+        $this->tickets = new Feuer_Kontaktform_Support_Ticket_Service($this->db);
+        $access = new Feuer_Kontaktform_Support_Access($this->db);
+        $this->desk_page = new Feuer_Kontaktform_Support_Desk_Page($access, $this->db);
+        $this->rest = new Feuer_Kontaktform_Support_Rest(
+            $this->db,
+            $access,
+            $this->tickets,
+            $this->mailer
+        );
+        $send_plain = fn (string $to, string $subject, string $body): bool => ! empty($this->mailer->send_plain($to, $subject, $body)['success']);
+        $this->automation = new Feuer_Kontaktform_Support_Automation($this->db, $this->tickets, $send_plain);
+        $this->notifications = new Feuer_Kontaktform_Support_Notifications($this->db, $access, $this->telegram, $send_plain);
+        $this->status_page = new Feuer_Kontaktform_Support_Status_Page($this->db, $this->mailer);
+        $this->rest_desk = new Feuer_Kontaktform_Support_Rest_Desk($this->db, $access, $this->notifications, $this->telegram);
+        $this->routing = new Feuer_Kontaktform_Support_Routing($this->db, [$this, 'notify_department']);
+        $this->rest_routing = new Feuer_Kontaktform_Support_Rest_Routing($this->rest, $access, $this->routing);
 
         $this->register();
     }
@@ -33,12 +58,14 @@ final class Feuer_Kontaktform_Support_Plugin
         $db->create_tables();
         add_filter('cron_schedules', [self::class, 'cron_schedules']);
         self::schedule_inbound_check();
+        Feuer_Kontaktform_Support_Automation::schedule();
         flush_rewrite_rules();
     }
 
     public static function deactivate(): void
     {
         wp_clear_scheduled_hook('feuer_kontaktform_check_inbound_mail');
+        Feuer_Kontaktform_Support_Automation::unschedule();
     }
 
     public static function ensure_inbound_cron(): void
@@ -62,6 +89,7 @@ final class Feuer_Kontaktform_Support_Plugin
         add_action('admin_post_nopriv_feuer_department_ticket', [$this, 'department_ticket']);
         add_action('feuer_kontaktform_check_inbound_mail', [$this, 'check_inbound_mail']);
         add_action('feuer_kontaktform_ticket_created', [$this, 'notify_ticket_recipients']);
+        add_action('feuer_kontaktform_message_added', [$this, 'on_message_added'], 10, 2);
         add_filter('cron_schedules', [self::class, 'cron_schedules']);
         add_filter('wp_privacy_personal_data_exporters', [$this, 'register_privacy_exporter']);
         add_filter('wp_privacy_personal_data_erasers', [$this, 'register_privacy_eraser']);
@@ -70,6 +98,59 @@ final class Feuer_Kontaktform_Support_Plugin
         $this->admin->register();
         $this->frontend->register();
         $this->telegram->register();
+        $this->rest->register();
+        $this->desk_page->register();
+        $this->automation->register();
+        $this->notifications->register();
+        $this->status_page->register();
+        $this->rest_desk->register();
+        $this->rest_routing->register();
+        add_action(Feuer_Kontaktform_Support_Routing::UNROUTED_ACTION, [$this, 'notify_unrouted']);
+    }
+
+    /** Sends a ticket that was moved to a department, with the protected link. */
+    public function notify_department(array $ticket, array $department): array
+    {
+        $settings = $this->db->get_settings();
+        $ticket['notification_label'] = 'Weitergeleitete Anfrage Nr.';
+        $topic = $this->mailer->department_topic($ticket, $department, $settings);
+        $result = $this->mailer->send_ticket($ticket, $department, $topic, $settings, false);
+        $this->db->record_delivery_attempt((int) $ticket['id'], (string) (($result['recipient'] ?? '') ?: $department['email']), $result);
+        return $result;
+    }
+
+    /** Tells the administrators about mail without a department (queue "Allgemein"). */
+    public function notify_unrouted(int $ticket_id): void
+    {
+        $ticket = $this->db->get_ticket($ticket_id);
+        if (! $ticket) {
+            return;
+        }
+        $settings = $this->db->get_settings();
+        $emails = Feuer_Kontaktform_Support_Routing::admin_recipients(
+            $settings,
+            static function (int $user_id): string {
+                $user = get_user_by('id', $user_id);
+                return $user ? (string) $user->user_email : '';
+            },
+            (string) get_option('admin_email')
+        );
+        $site_name = sanitize_text_field((string) (($settings['site_name'] ?? '') ?: get_bloginfo('name')));
+        $notice = Feuer_Kontaktform_Support_Routing::unrouted_notice($ticket, $site_name, Feuer_Kontaktform_Support_Notifications::desk_url($ticket_id));
+        foreach ($emails as $email) {
+            $result = $this->mailer->send_plain($email, $notice['subject'], $notice['body']);
+            if (empty($result['success'])) {
+                $this->db->log('ticket_unrouted_notification_failed', 'ticket', $ticket_id, ['message' => (string) ($result['message'] ?? '')]);
+            }
+        }
+    }
+
+    /** A new customer message reopens tickets that were waiting, solved or archived. */
+    public function on_message_added(int $ticket_id, string $direction): void
+    {
+        if ($direction === 'inbound') {
+            $this->tickets->handle_customer_message($ticket_id);
+        }
     }
 
     public static function cron_schedules(array $schedules): array
@@ -670,6 +751,7 @@ final class Feuer_Kontaktform_Support_Plugin
         }
 
         self::schedule_inbound_check();
+        Feuer_Kontaktform_Support_Automation::schedule();
     }
 
     public function register_privacy_exporter(array $exporters): array

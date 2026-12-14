@@ -25,6 +25,7 @@ final class Feuer_Kontaktform_Support_Frontend
         add_shortcode('feuer-kontaktform-schnell', [$this, 'quick_shortcode']);
         add_shortcode('feuer-kontaktform-formular', [$this, 'shortcode']);
         add_shortcode('feuer-kontaktform-alle', [$this, 'shortcode']);
+        add_shortcode('feuer-kontaktform-einfach', [$this, 'simple_shortcode']);
         add_shortcode('feuer-kontaktform-ansprechpartner', [$this, 'contacts_shortcode']);
         add_shortcode('feuer-kontaktform-ansprechpartner-paar', [$this, 'contact_pair_shortcode']);
         add_action('wp_ajax_feuer_support_submit_ticket', [$this, 'submit_ajax']);
@@ -35,23 +36,41 @@ final class Feuer_Kontaktform_Support_Frontend
 
     public function register_assets(): void
     {
-        wp_register_style('feuer-kontaktform-support-frontend', FEUER_KONTAKTFORM_URL . 'assets/css/support-frontend.css', [], FEUER_KONTAKTFORM_VERSION);
+        wp_register_style('feuer-kontaktform-tokens', FEUER_KONTAKTFORM_URL . 'assets/css/fk-tokens.css', [], FEUER_KONTAKTFORM_VERSION);
+        wp_register_style('feuer-kontaktform-support-frontend', FEUER_KONTAKTFORM_URL . 'assets/css/support-frontend.css', ['feuer-kontaktform-tokens'], FEUER_KONTAKTFORM_VERSION);
         wp_register_style('feuer-kontaktform-support-frontend-design', FEUER_KONTAKTFORM_URL . 'assets/css/support-frontend-design.css', ['feuer-kontaktform-support-frontend'], FEUER_KONTAKTFORM_VERSION);
-        wp_register_script('feuer-kontaktform-support-frontend', FEUER_KONTAKTFORM_URL . 'assets/js/support-frontend.js', [], FEUER_KONTAKTFORM_VERSION, true);
+        Feuer_Kontaktform_Support_Status_Page::register_mail_script();
+        wp_register_script('feuer-kontaktform-support-frontend', FEUER_KONTAKTFORM_URL . 'assets/js/support-frontend.js', ['feuer-kontaktform-mail'], FEUER_KONTAKTFORM_VERSION, true);
+        // Einfache Kontaktform: alle Felder sofort sichtbar, nur Abteilung und Thema wählen.
+        wp_register_style('feuer-kontaktform-simple', FEUER_KONTAKTFORM_URL . 'assets/css/fk-simple.css', ['feuer-kontaktform-tokens'], FEUER_KONTAKTFORM_VERSION);
+        wp_register_script('feuer-kontaktform-simple', FEUER_KONTAKTFORM_URL . 'assets/js/fk-simple.js', ['feuer-kontaktform-mail'], FEUER_KONTAKTFORM_VERSION, true);
     }
 
-    public function shortcode(array $atts = []): string
+    /** @param array|string $atts WordPress passes '' when the shortcode has no attributes. */
+    public function simple_shortcode($atts = []): string
     {
+        $atts = is_array($atts) ? $atts : [];
+        return $this->render($atts, false, true);
+    }
+
+    /** @param array|string $atts WordPress passes '' when the shortcode has no attributes. */
+    public function shortcode($atts = []): string
+    {
+        $atts = is_array($atts) ? $atts : [];
         return $this->render($atts, false);
     }
 
-    public function quick_shortcode(array $atts = []): string
+    /** @param array|string $atts WordPress passes '' when the shortcode has no attributes. */
+    public function quick_shortcode($atts = []): string
     {
+        $atts = is_array($atts) ? $atts : [];
         return $this->render($atts, true);
     }
 
-    public function contacts_shortcode(array $atts = []): string
+    /** @param array|string $atts WordPress passes '' when the shortcode has no attributes. */
+    public function contacts_shortcode($atts = []): string
     {
+        $atts = is_array($atts) ? $atts : [];
         $contacts = $this->db->get_public_contacts();
         $atts = shortcode_atts(['department' => ''], $atts, 'feuer-kontaktform-ansprechpartner');
         $department_slug = sanitize_title((string) $atts['department']);
@@ -66,8 +85,10 @@ final class Feuer_Kontaktform_Support_Frontend
         return $this->render_contacts($contacts, $empty_message);
     }
 
-    public function contact_pair_shortcode(array $atts = []): string
+    /** @param array|string $atts WordPress passes '' when the shortcode has no attributes. */
+    public function contact_pair_shortcode($atts = []): string
     {
+        $atts = is_array($atts) ? $atts : [];
         $atts = shortcode_atts(
             ['primary' => '', 'deputy' => ''],
             $atts,
@@ -203,6 +224,16 @@ final class Feuer_Kontaktform_Support_Frontend
         }
 
         $fields = $values['fields'];
+        // Gewünschter Rückmeldeweg (einfache Kontaktform): E-Mail oder Rückruf.
+        $reply_channel = sanitize_key((string) wp_unslash($_POST['reply_channel'] ?? ''));
+        if ($reply_channel === 'telefon') {
+            if (array_key_exists('telefon', $fields) && trim((string) $fields['telefon']) === '') {
+                wp_send_json_error(['message' => 'Bitte korrigieren Sie die markierten Felder.', 'fieldErrors' => ['telefon' => 'Für einen Rückruf brauchen wir Ihre Telefonnummer.']], 400);
+            }
+            $fields['rueckmeldung'] = 'Rückruf per Telefon';
+        } elseif ($reply_channel === 'email') {
+            $fields['rueckmeldung'] = 'Antwort per E-Mail';
+        }
         $sender_email = (string) ($fields['email'] ?? '');
         $ip_address = $this->current_ip();
         if ($this->db->has_recent_ticket($ip_address, $sender_email, (int) ($settings['rate_limit_minutes'] ?? 10))) {
@@ -254,6 +285,11 @@ final class Feuer_Kontaktform_Support_Frontend
         }
 
         $ticket['id'] = $ticket_id;
+        // Der Status-Link (Bestätigung, Auto-Antwort) ist an created_at gebunden: Wert aus der Datenbank übernehmen.
+        $stored = $this->db->get_ticket($ticket_id);
+        if (is_array($stored) && ! empty($stored['created_at'])) {
+            $ticket['created_at'] = (string) $stored['created_at'];
+        }
         $mail = $this->mailer->send_ticket($ticket, $department, $topic, $settings);
         $this->db->record_delivery_attempt(
             $ticket_id,
@@ -270,10 +306,11 @@ final class Feuer_Kontaktform_Support_Frontend
             'ticket' => $ticket_code,
             'ticketId' => $ticket_id,
             'deliverySuccess' => ! empty($mail['success']),
+            'statusUrl' => Feuer_Kontaktform_Support_Status_Page::url($ticket),
         ]);
     }
 
-    private function render(array $atts, bool $quick): string
+    private function render(array $atts, bool $quick, bool $simple = false): string
     {
         $this->clear_legacy_visitor_cookie();
 
@@ -299,10 +336,6 @@ final class Feuer_Kontaktform_Support_Frontend
             return '<div class="feuer-support-empty">Keine aktive Kontaktstrecke konfiguriert.</div>';
         }
 
-        wp_enqueue_style('feuer-kontaktform-support-frontend');
-        wp_enqueue_style('feuer-kontaktform-support-frontend-design');
-        wp_enqueue_script('feuer-kontaktform-support-frontend');
-
         $captcha = $this->create_captcha();
         $selection = $this->resolve_direct_selection(
             $config,
@@ -314,6 +347,14 @@ final class Feuer_Kontaktform_Support_Frontend
         $design = sanitize_key((string) ($settings['design_variant'] ?? 'classic'));
         $field_style = sanitize_key((string) ($settings['field_variant'] ?? 'soft'));
         $privacy_enabled = ! empty($settings['privacy_enabled']);
+
+        if ($simple || $design === 'simple') {
+            return $this->render_simple($config, $settings, $captcha, $direct_department, $direct_topic);
+        }
+
+        wp_enqueue_style('feuer-kontaktform-support-frontend');
+        wp_enqueue_style('feuer-kontaktform-support-frontend-design');
+        wp_enqueue_script('feuer-kontaktform-support-frontend');
 
         ob_start();
         ?>
@@ -434,6 +475,135 @@ final class Feuer_Kontaktform_Support_Frontend
                 </section>
 
                 <div class="feuer-submit-overlay" data-overlay hidden><span></span><b>Anfrage wird gespeichert...</b></div>
+            </form>
+        </div>
+        <?php
+        return (string) ob_get_clean();
+    }
+
+    /**
+     * Einfache Kontaktform: Eingabefelder sind sofort sichtbar, der Absender wählt nur
+     * Abteilung und Thema. Versand, Prüfungen und Zuordnung laufen wie bei der Schrittform
+     * über submit_ajax() (department_id + topic_id).
+     */
+    private function render_simple(array $config, array $settings, array $captcha, int $direct_department, int $direct_topic): string
+    {
+        wp_enqueue_style('feuer-kontaktform-simple');
+        wp_enqueue_script('feuer-kontaktform-simple');
+
+        $privacy_enabled = ! empty($settings['privacy_enabled']);
+        $single_department = count($config) === 1 ? (int) $config[0]['id'] : 0;
+        $department_id = $direct_department ?: $single_department;
+        $hide_department = $direct_department > 0 || $single_department > 0;
+        $hide_topic = $direct_topic > 0;
+        $uid = 'fks-' . wp_generate_password(6, false, false);
+        $envelope = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 6.5h18v11H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m3 7 9 6.5L21 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+
+        ob_start();
+        ?>
+        <div class="fk-simple-shell">
+            <form class="fk-simple" novalidate enctype="multipart/form-data" data-fk-simple data-feuer-cookie-analytics-track-form data-feuer-cookie-analytics-form="kontaktformular"
+                data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>"
+                data-default-fields="<?php echo esc_attr((string) wp_json_encode(Feuer_Kontaktform_Support_DB::default_fields())); ?>"
+                data-ajax-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>"
+                data-file-types="<?php echo esc_attr((string) ($settings['allowed_file_types'] ?? '')); ?>"
+                data-max-file-mb="<?php echo esc_attr((string) ($settings['max_upload_mb'] ?? 8)); ?>"
+            >
+                <input type="hidden" name="action" value="feuer_support_submit_ticket">
+                <input type="hidden" name="nonce" value="<?php echo esc_attr(wp_create_nonce(self::NONCE_ACTION)); ?>">
+                <input type="hidden" name="captcha_token" value="<?php echo esc_attr((string) $captcha['token']); ?>">
+                <?php if (! empty($settings['antispam_honeypot_enabled'])) : ?>
+                    <label class="fk-simple__honeypot" aria-hidden="true">Company<input type="text" name="company" value="" tabindex="-1" autocomplete="off"></label>
+                <?php endif; ?>
+
+                <header class="fk-simple__head fk-reveal">
+                    <span class="fk-simple__badge" aria-hidden="true"><?php echo $envelope; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></span>
+                    <div>
+                        <p class="fk-simple__eyebrow">Kontakt</p>
+                        <h2 class="fk-simple__title">Schreiben Sie uns</h2>
+                        <p class="fk-simple__lead">Die Felder sind bereit. Wählen Sie nur noch Abteilung und Thema, dann geht Ihre Nachricht direkt an die richtige Stelle.</p>
+                    </div>
+                </header>
+
+                <div class="fk-simple__route">
+                    <div class="fk-f fk-f--select fk-reveal<?php echo $hide_department ? ' is-hidden-choice' : ''; ?>" data-field-key="__department"<?php echo $hide_department ? ' hidden' : ''; ?>>
+                        <select id="<?php echo esc_attr($uid); ?>-dep" name="department_id" data-department-input required>
+                            <option value="">Bitte wählen</option>
+                            <?php foreach ($config as $department) : ?>
+                                <option value="<?php echo esc_attr((string) $department['id']); ?>" <?php selected($department_id, (int) $department['id']); ?>><?php echo esc_html((string) $department['name']); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <label for="<?php echo esc_attr($uid); ?>-dep">Abteilung *</label>
+                        <em class="fk-f__error" id="<?php echo esc_attr($uid); ?>-dep-error"></em>
+                    </div>
+                    <div class="fk-f fk-f--select fk-reveal" data-field-key="__topic"<?php echo $hide_topic ? ' hidden' : ''; ?>>
+                        <select id="<?php echo esc_attr($uid); ?>-top" name="topic_id" data-topic-input data-preset="<?php echo esc_attr((string) $direct_topic); ?>" required>
+                            <option value="">Bitte wählen</option>
+                        </select>
+                        <label for="<?php echo esc_attr($uid); ?>-top">Thema *</label>
+                        <em class="fk-f__error" id="<?php echo esc_attr($uid); ?>-top-error"></em>
+                    </div>
+                </div>
+
+                <div class="fk-simple__fields" data-fields></div>
+
+                <fieldset class="fk-simple__reply fk-reveal">
+                    <legend>Wie sollen wir uns melden?</legend>
+                    <label class="fk-pill"><input type="radio" name="reply_channel" value="email" checked><span><?php echo $envelope; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?>Per E-Mail</span></label>
+                    <label class="fk-pill"><input type="radio" name="reply_channel" value="telefon"><span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6.6 3.5h3l1.5 4-2 1.3a11 11 0 0 0 6 6l1.4-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7a2 2 0 0 1 2.1-2.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Rückruf per Telefon</span></label>
+                </fieldset>
+
+                <div class="fk-simple__check fk-reveal">
+                    <div class="fk-f fk-f--captcha" data-field-key="__captcha">
+                        <input id="<?php echo esc_attr($uid); ?>-cap" type="text" name="captcha_answer" inputmode="numeric" autocomplete="off" placeholder=" " required>
+                        <label for="<?php echo esc_attr($uid); ?>-cap" data-captcha-question>Sicherheitsfrage: <?php echo esc_html((string) $captcha['question']); ?></label>
+                        <em class="fk-f__error"></em>
+                    </div>
+                    <?php if (! empty($settings['turnstile_enabled']) && (string) $settings['turnstile_site_key'] !== '' && $this->external_resource_allowed('cloudflare-turnstile')) : ?>
+                        <div class="cf-turnstile" data-sitekey="<?php echo esc_attr((string) $settings['turnstile_site_key']); ?>"></div>
+                        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+                    <?php elseif (empty($settings['turnstile_enabled']) && ! empty($settings['recaptcha_enabled']) && (string) $settings['recaptcha_site_key'] !== '' && $this->external_resource_allowed('google-recaptcha')) : ?>
+                        <div class="g-recaptcha" data-sitekey="<?php echo esc_attr((string) $settings['recaptcha_site_key']); ?>"></div>
+                        <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+                    <?php endif; ?>
+                    <?php if ($privacy_enabled) : ?>
+                        <label class="fk-simple__privacy" data-field-key="__privacy">
+                            <input type="checkbox" name="privacy" value="yes">
+                            <span class="fk-simple__tick" aria-hidden="true"></span>
+                            <span><?php echo esc_html((string) $settings['privacy_text']); ?>
+                                <?php if ((string) $settings['privacy_url'] !== '') : ?> <a href="<?php echo esc_url((string) $settings['privacy_url']); ?>" target="_blank" rel="noopener">Datenschutzerklärung</a><?php endif; ?></span>
+                            <em class="fk-f__error"></em>
+                        </label>
+                    <?php endif; ?>
+                </div>
+
+                <div class="fk-simple__message" data-message role="status" aria-live="polite" hidden></div>
+
+                <div class="fk-simple__actions fk-reveal">
+                    <button type="submit" class="fk-simple__send" data-send>
+                        <span class="fk-simple__send-icon" aria-hidden="true"><?php echo $envelope; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></span>
+                        <span class="fk-simple__send-label" data-send-label>Anfrage senden</span>
+                    </button>
+                    <p class="fk-simple__hint">* Pflichtfeld. Sie erhalten eine Anfrage-Nr. und einen Link zum Status.</p>
+                </div>
+
+                <ol class="fk-simple__status" data-send-status hidden aria-live="polite">
+                    <li data-stage="pack"><span class="fk-simple__dot" aria-hidden="true"></span>Brief wird verpackt</li>
+                    <li data-stage="save"><span class="fk-simple__dot" aria-hidden="true"></span>Anfrage gespeichert</li>
+                    <li data-stage="deliver"><span class="fk-simple__dot" aria-hidden="true"></span>An die Abteilung zugestellt</li>
+                </ol>
+
+                <section class="fk-simple__done" data-done hidden>
+                    <span class="fk-simple__done-art" data-fk-art="done" aria-hidden="true"></span>
+                    <p class="fk-simple__eyebrow">Gesendet</p>
+                    <h2 class="fk-simple__title" tabindex="-1" data-done-heading>Vielen Dank für Ihre Nachricht.</h2>
+                    <p class="fk-simple__ticket">Ihre Anfrage-Nr. <strong data-done-ticket></strong></p>
+                    <p class="fk-simple__lead" data-done-text></p>
+                    <div class="fk-simple__done-actions">
+                        <a class="fk-simple__send" href="#" data-done-status hidden>Status ansehen</a>
+                        <button type="button" class="fk-simple__ghost" data-done-again>Neue Anfrage schreiben</button>
+                    </div>
+                </section>
             </form>
         </div>
         <?php
