@@ -187,7 +187,7 @@ final class Feuer_Kontaktform_Support_Admin
 
             case 'check_updates':
                 $status = $this->updater->check_now();
-                $this->db->log('update_checked', 'update', 0, $status);
+                $this->db->log('update_checked', 'update', 0, array_diff_key($status, ['download_url' => true]));
                 $this->redirect(
                     'feuer-kontaktform-settings',
                     ! empty($status['error']) ? 'update_failed' : (! empty($status['update_available']) ? 'update_available' : 'update_current'),
@@ -201,7 +201,6 @@ final class Feuer_Kontaktform_Support_Admin
                     'success' => ! empty($result['success']),
                     'message' => (string) ($result['message'] ?? ''),
                     'remote_version' => (string) ($result['info']['version'] ?? ''),
-                    'download_url' => (string) ($result['info']['download_url'] ?? ''),
                 ];
                 $this->db->log(! empty($result['success']) ? 'update_installed' : 'update_install_failed', 'update', 0, $context);
 
@@ -1222,10 +1221,18 @@ final class Feuer_Kontaktform_Support_Admin
                             <?php wp_nonce_field('feuer_support_admin'); ?>
                             <input type="hidden" name="feuer_support_action" value="save_settings">
                             <h2>Datenschutz</h2>
-                            <p class="description">Die Einwilligung zur Bearbeitung einer Anfrage gilt unabhängig von der Cookie-Auswahl. Eine pseudonyme Auswertung erfolgreicher Formularsendungen wird nur in Feuer-Cookie-Analytics erfasst, wenn dort eine gültige Analyse-Einwilligung vorliegt; Inhalte oder Kontaktdaten werden nicht erfasst.</p>
+                            <p class="description">Die Einwilligung zur Bearbeitung einer Anfrage gilt unabhängig von der Cookie-Auswahl. Eine pseudonyme Auswertung erfolgreicher Formularsendungen wird nur in Feuer-Cookie erfasst, wenn dort eine gültige Analyse-Einwilligung vorliegt; Inhalte oder Kontaktdaten werden nicht erfasst.</p>
                             <input type="hidden" name="privacy_enabled" value="0">
                             <label class="feuer-check-label"><input type="checkbox" name="privacy_enabled" value="1" <?php checked(! empty($settings['privacy_enabled'])); ?>> Datenschutz-Schritt im Frontend aktivieren</label>
                             <?php $this->input('privacy_url', 'URL zur Datenschutzerklärung', $settings['privacy_url'], 'url'); ?>
+                            <?php
+                            $cookie_privacy_url = Feuer_Kontaktform_Support_DB::cookie_privacy_url();
+                            $active_privacy_url = Feuer_Kontaktform_Support_DB::privacy_url($settings);
+                            ?>
+                            <input type="hidden" name="privacy_url_from_cookie" value="0">
+                            <label class="feuer-check-label"><input type="checkbox" name="privacy_url_from_cookie" value="1" <?php checked(! empty($settings['privacy_url_from_cookie'])); ?>> Datenschutz-Link aus Feuer-Cookie übernehmen</label>
+                            <p class="description"><?php echo $cookie_privacy_url !== '' ? 'Feuer-Cookie liefert: ' . esc_html($cookie_privacy_url) : 'Feuer-Cookie liefert zurzeit keinen Link (nicht aktiv oder älter als Version 2.0.8). Es gilt die eigene URL.'; ?></p>
+                            <p class="description">Im Formular wirksam: <?php if ($active_privacy_url !== '') : ?><a href="<?php echo esc_url($active_privacy_url); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($active_privacy_url); ?></a><?php else : ?><strong>kein Link</strong><?php endif; ?></p>
                             <label>Text für Datenschutzhinweis<textarea name="privacy_text" rows="5" class="large-text"><?php echo esc_textarea((string) $settings['privacy_text']); ?></textarea></label>
                             <?php $this->input('privacy_version', 'Datenschutz-Version', $settings['privacy_version']); ?>
                             <h3>Ticket-Zugriff der Abteilung</h3>
@@ -1312,8 +1319,7 @@ final class Feuer_Kontaktform_Support_Admin
                                 <div><span>WordPress getestet bis</span><strong><?php echo esc_html((string) ($update['tested'] !== '' ? $update['tested'] : 'unbekannt')); ?></strong></div>
                                 <div><span>Status</span><strong><?php echo esc_html($this->update_status_label($update)); ?></strong></div>
                             </div>
-                            <p>Plugin-Seite: <a href="<?php echo esc_url((string) $update['base_url']); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html((string) $update['base_url']); ?></a></p>
-                            <p class="description">Direkte Paket-URLs werden im Plugin nicht angezeigt. Updates laufen intern über den WordPress-Updater.</p>
+                            <p class="description">Updates laufen intern über den WordPress-Updater.</p>
                             <?php if ((string) $update['checked_at'] !== '') : ?><p>Letzte manuelle Prüfung: <strong><?php echo esc_html((string) $update['checked_at']); ?></strong></p><?php endif; ?>
                             <?php if (! empty($update['error'])) : ?><p class="notice notice-error inline"><?php echo esc_html((string) $update['error']); ?></p><?php endif; ?>
                             <form method="post">
@@ -2340,6 +2346,7 @@ final class Feuer_Kontaktform_Support_Admin
             'dkim_selector' => sanitize_key((string) wp_unslash($source['dkim_selector'] ?? $defaults['dkim_selector'])),
             'privacy_enabled' => array_key_exists('privacy_enabled', $source) ? (! empty($source['privacy_enabled']) ? 1 : 0) : (int) $defaults['privacy_enabled'],
             'privacy_url' => esc_url_raw((string) wp_unslash($source['privacy_url'] ?? $defaults['privacy_url'])),
+            'privacy_url_from_cookie' => array_key_exists('privacy_url_from_cookie', $source) ? (! empty($source['privacy_url_from_cookie']) ? 1 : 0) : (int) ($defaults['privacy_url_from_cookie'] ?? 0),
             'privacy_text' => sanitize_textarea_field((string) wp_unslash($source['privacy_text'] ?? $defaults['privacy_text'])),
             'privacy_version' => sanitize_text_field((string) wp_unslash($source['privacy_version'] ?? $defaults['privacy_version'])),
             'department_access_confirmation_required' => array_key_exists('department_access_confirmation_required', $source) ? (! empty($source['department_access_confirmation_required']) ? 1 : 0) : (int) $defaults['department_access_confirmation_required'],

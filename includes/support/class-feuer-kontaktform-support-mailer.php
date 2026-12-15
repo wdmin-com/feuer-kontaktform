@@ -560,7 +560,7 @@ final class Feuer_Kontaktform_Support_Mailer
         $fields = is_array($ticket['fields'] ?? null) ? $ticket['fields'] : [];
         $site_name = (string) ($settings['site_name'] ?? get_bloginfo('name'));
         $logo_url = esc_url_raw((string) ($settings['logo_url'] ?? ''));
-        $privacy_url = esc_url_raw((string) ($settings['privacy_url'] ?? ''));
+        $privacy_url = esc_url_raw(Feuer_Kontaktform_Support_DB::privacy_url($settings));
         $logo_html = $logo_url !== ''
             ? '<img src="' . esc_url($logo_url) . '" alt="' . esc_attr($site_name) . '" style="max-width:150px;max-height:72px;margin:0 0 14px 0;display:block;">'
             : '';

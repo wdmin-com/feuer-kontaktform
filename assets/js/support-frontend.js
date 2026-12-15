@@ -471,6 +471,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
       }
 
+      if (window.fkCaptcha) window.fkCaptcha.reset(form);
       if (payload.captcha) {
         form.querySelector('input[name="captcha_token"]').value = payload.captcha.token;
         var captchaLabel = form.querySelector('[data-step="captcha"] .feuer-field span');

@@ -106,6 +106,8 @@
 .fk-simple__message { padding: 12px 14px; border-radius: 10px; background: var(--fks-soft); font-size: 15px; animation: fks-drop .3s var(--fks-ease); }
 .fk-simple__message.is-error { border: 1px solid #f4c7c3; background: #fff4f2; color: #8a1c12; }
 .fk-simple__message[hidden] { display: none; }
+.fk-simple .fk-captcha { grid-column: 1 / -1; }
+.fk-simple .fk-captcha p { margin: 0 0 12px; }
 
 /* Senden */
 .fk-simple__actions { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; }

@@ -326,6 +326,21 @@
   background: #eef6ff;
 }
 
+.feuer-captcha-notice {
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-top: 16px;
+  background: #eef6ff;
+}
+
+.feuer-captcha-notice p {
+  margin: 0 0 12px;
+}
+
+.feuer-captcha-notice[hidden] {
+  display: none;
+}
+
 .feuer-support-message.error,
 .feuer-denied {
   background: #fff1f2;
