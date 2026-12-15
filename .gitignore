@@ -51,3 +51,4 @@ wp-config.php
 /vendor/
 /composer.lock
 /.phpunit.cache/
+/release/upload-*/

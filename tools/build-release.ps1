@@ -63,6 +63,11 @@ function Should-Exclude {
     param([System.IO.FileInfo] $File)
 
     $relative = Get-RelativeArchivePath -Path $File.FullName
+    # index.php im Hauptordner ist die Produktseite des Update-Servers, nicht Teil des Plugins.
+    if ($relative -eq 'index.php') {
+        return $true
+    }
+
     $segments = $relative.Split('/')
 
     foreach ($segment in $segments) {
@@ -71,7 +76,7 @@ function Should-Exclude {
         }
     }
 
-    if ($File.Name -in @('.DS_Store', 'Thumbs.db', '.gitignore', '.gitattributes', 'composer.json', 'composer.lock', 'phpcs.xml.dist', 'phpstan.neon.dist', 'phpunit.xml.dist', 'contactform.txt', "$pluginSlug.zip")) {
+    if ($File.Name -in @('.DS_Store', 'Thumbs.db', '.gitignore', '.gitattributes', 'composer.json', 'composer.lock', 'phpcs.xml.dist', 'phpstan.neon.dist', 'phpunit.xml.dist', 'contactform.txt', 'update.json', "$pluginSlug.zip")) {
         return $true
     }
 
@@ -91,7 +96,7 @@ function Should-Exclude {
     }
 
     if ($relative.StartsWith('assets/js/', [System.StringComparison]::OrdinalIgnoreCase) -and
-        $File.Name -notin @('support-admin.js', 'support-frontend.js', 'fk-ui.js', 'fk-desk.js', 'fk-notify.js', 'fk-dashboard.js', 'fk-automation.js', 'fk-push-sw.js', 'fk-motion.js', 'fk-mail.js', 'fk-simple.js')) {
+        $File.Name -notin @('support-admin.js', 'support-frontend.js', 'fk-ui.js', 'fk-desk.js', 'fk-notify.js', 'fk-dashboard.js', 'fk-automation.js', 'fk-push-sw.js', 'fk-motion.js', 'fk-mail.js', 'fk-simple.js', 'fk-captcha.js')) {
         return $true
     }
 

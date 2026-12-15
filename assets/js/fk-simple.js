@@ -442,6 +442,7 @@
         }
         stage('pack', 'failed');
         window.setTimeout(function () { if (statusList && !busy) statusList.hidden = true; }, reduced ? 0 : 1600);
+        if (window.fkCaptcha) window.fkCaptcha.reset(form);
         if (payload.captcha) {
           form.querySelector('input[name="captcha_token"]').value = payload.captcha.token;
           var q = form.querySelector('[data-captcha-question]');

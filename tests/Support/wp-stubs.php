@@ -144,7 +144,8 @@ function do_action(string $hook, ...$args): void
 
 function apply_filters(string $hook, $value, ...$args)
 {
-    return $value;
+    $filter = $GLOBALS['feuer_test']['filters'][$hook] ?? null;
+    return $filter ? $filter($value, ...$args) : $value;
 }
 
 function get_bloginfo(string $show = ''): string

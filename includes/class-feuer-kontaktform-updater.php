@@ -8,8 +8,8 @@ if (! defined('ABSPATH')) {
 
 final class Feuer_Kontaktform_Updater
 {
-    private const UPDATE_BASE_URL = 'https://wdmin.com/plugins/feuer-kontaktform/';
-    private const UPDATE_META_URL = 'https://wdmin.com/plugins/feuer-kontaktform/update.json';
+    private const SLUG = 'feuer-kontaktform';
+    private const VENDOR_URL = 'https://wdmin.com/';
     private const CACHE_KEY = 'feuer-kontaktform-update-info';
     private const LAST_CHECK_OPTION = 'feuer-kontaktform-update-last-check';
 
@@ -17,7 +17,39 @@ final class Feuer_Kontaktform_Updater
     {
         add_filter('pre_set_site_transient_update_plugins', [$this, 'inject_update']);
         add_filter('plugins_api', [$this, 'plugin_info'], 20, 3);
+        add_filter('upgrader_pre_download', [$this, 'download_package'], 10, 2);
         add_action('upgrader_process_complete', [$this, 'clear_cache']);
+    }
+
+    /** Update-Adresse; für Testserver per Konstante oder Filter änderbar (nur https). */
+    private static function base_url(): string
+    {
+        $default = 'https://' . implode('/', ['wdmin.com', 'projekt', 'plugins', self::SLUG]);
+        $base = defined('FEUER_KONTAKTFORM_UPDATE_BASE') ? (string) constant('FEUER_KONTAKTFORM_UPDATE_BASE') : $default;
+        $base = (string) apply_filters('feuer_kontaktform_update_base_url', $base);
+
+        return rtrim(str_starts_with($base, 'https://') ? $base : $default, '/') . '/';
+    }
+
+    /**
+     * Lädt das eigene Paket selbst, damit WordPress die Adresse weder im Fortschritt noch in Fehlern ausgibt.
+     *
+     * @param mixed $reply
+     * @param mixed $package
+     * @return mixed
+     */
+    public function download_package($reply, $package)
+    {
+        if ($reply !== false || ! is_string($package) || ! str_starts_with($package, self::base_url())) {
+            return $reply;
+        }
+
+        require_once ABSPATH . 'wp-admin/includes/file.php';
+        $file = download_url($package, 300);
+
+        return is_wp_error($file)
+            ? new WP_Error('feuer_kontaktform_download', 'Update-Server nicht erreichbar. Bitte später erneut versuchen.')
+            : $file;
     }
 
     public function check_now(): array
@@ -30,7 +62,6 @@ final class Feuer_Kontaktform_Updater
             'checked_at' => current_time('mysql'),
             'remote_version' => (string) ($info['version'] ?? ''),
             'update_available' => ! empty($info['update_available']),
-            'download_url' => (string) ($info['download_url'] ?? ''),
             'error' => (string) ($info['error'] ?? ''),
         ], false);
 
@@ -66,7 +97,7 @@ final class Feuer_Kontaktform_Updater
         if ((string) ($info['download_url'] ?? '') === '') {
             return [
                 'success' => false,
-                'message' => 'Es ist keine Download-URL für das Update vorhanden.',
+                'message' => 'Für das Update ist kein Paket verfügbar.',
                 'info' => $info,
             ];
         }
@@ -115,7 +146,6 @@ final class Feuer_Kontaktform_Updater
             'remote_version' => $remote_version,
             'installed_version' => $installed_version,
             'update_available' => ! empty($post_install_info['update_available']),
-            'download_url' => (string) ($post_install_info['download_url'] ?? ''),
             'error' => (string) ($post_install_info['error'] ?? ''),
         ], false);
 
@@ -140,12 +170,9 @@ final class Feuer_Kontaktform_Updater
         $info = $this->fetch_update_info(false);
 
         return [
-            'base_url' => self::UPDATE_BASE_URL,
-            'meta_url' => self::UPDATE_META_URL,
             'current_version' => $this->installed_version(),
             'remote_version' => (string) ($info['version'] ?? ($last['remote_version'] ?? '')),
             'update_available' => ! empty($info['update_available']),
-            'download_url' => (string) ($info['download_url'] ?? (is_array($last) ? ($last['download_url'] ?? '') : '')),
             'tested' => (string) ($info['tested'] ?? ''),
             'checked_at' => is_array($last) ? (string) ($last['checked_at'] ?? '') : '',
             'error' => (string) ($info['error'] ?? (is_array($last) ? ($last['error'] ?? '') : '')),
@@ -177,7 +204,7 @@ final class Feuer_Kontaktform_Updater
                 'slug' => 'feuer-kontaktform',
                 'plugin' => $plugin_file,
                 'new_version' => $this->installed_version(),
-                'url' => self::UPDATE_BASE_URL,
+                'url' => self::VENDOR_URL,
                 'package' => '',
                 'tested' => $this->compatible_tested_version((string) ($info['tested'] ?? '')),
                 'requires' => (string) ($info['requires'] ?? '6.9'),
@@ -191,7 +218,7 @@ final class Feuer_Kontaktform_Updater
             'slug' => 'feuer-kontaktform',
             'plugin' => $plugin_file,
             'new_version' => (string) $info['version'],
-            'url' => self::UPDATE_BASE_URL,
+            'url' => self::VENDOR_URL,
             'package' => (string) $info['download_url'],
             'tested' => $this->compatible_tested_version((string) ($info['tested'] ?? '')),
             'requires' => (string) ($info['requires'] ?? '6.9'),
@@ -214,7 +241,7 @@ final class Feuer_Kontaktform_Updater
                 'slug' => 'feuer-kontaktform',
                 'version' => $this->installed_version(),
                 'author' => '<a href="https://wdmin.com/">Walter Färber</a>',
-                'homepage' => self::UPDATE_BASE_URL,
+                'homepage' => self::VENDOR_URL,
                 'requires' => '6.9',
                 'requires_php' => '8.1',
                 'tested' => $this->compatible_tested_version(''),
@@ -232,7 +259,7 @@ final class Feuer_Kontaktform_Updater
             'slug' => 'feuer-kontaktform',
             'version' => (string) ($info['version'] ?? $this->installed_version()),
             'author' => '<a href="https://wdmin.com/">Walter Färber</a>',
-            'homepage' => self::UPDATE_BASE_URL,
+            'homepage' => self::VENDOR_URL,
             'requires' => (string) ($info['requires'] ?? '6.9'),
             'requires_php' => (string) ($info['requires_php'] ?? '8.1'),
             'tested' => $this->compatible_tested_version((string) ($info['tested'] ?? '')),
@@ -254,7 +281,7 @@ final class Feuer_Kontaktform_Updater
             }
         }
 
-        $response = wp_remote_get(self::UPDATE_META_URL, [
+        $response = wp_remote_get(self::base_url() . 'update.json', [
             'timeout' => 12,
             'headers' => [
                 'Accept' => 'application/json',
@@ -263,7 +290,7 @@ final class Feuer_Kontaktform_Updater
 
         if (is_wp_error($response)) {
             return $this->cache_result([
-                'error' => implode(' ', array_map('sanitize_text_field', $response->get_error_messages())),
+                'error' => 'Update-Server nicht erreichbar.',
                 'update_available' => false,
             ]);
         }
@@ -287,7 +314,7 @@ final class Feuer_Kontaktform_Updater
 
         $version = sanitize_text_field((string) ($decoded['version'] ?? ''));
         $installed_version = $this->installed_version();
-        $download_url = esc_url_raw((string) ($decoded['download_url'] ?? self::UPDATE_BASE_URL . 'release/latest/feuer-kontaktform.zip'));
+        $download_url = esc_url_raw((string) ($decoded['download_url'] ?? self::base_url() . self::SLUG . '.zip'));
         $result = [
             'version' => $version,
             'download_url' => $download_url,
@@ -309,10 +336,10 @@ final class Feuer_Kontaktform_Updater
             );
         }
 
-        if ($download_url === '' || ! str_starts_with($download_url, self::UPDATE_BASE_URL)) {
+        if ($download_url === '' || ! str_starts_with($download_url, self::base_url())) {
             $result['download_url'] = '';
             $result['update_available'] = false;
-            $result['error'] = 'Download-URL ist nicht im freigegebenen Plugin-Verzeichnis.';
+            $result['error'] = 'Das Update-Paket ist nicht freigegeben.';
         }
 
         return $this->cache_result($this->with_current_version($result));
@@ -380,7 +407,7 @@ final class Feuer_Kontaktform_Updater
                 'slug' => 'feuer-kontaktform',
                 'plugin' => $plugin_file,
                 'new_version' => (string) $info['version'],
-                'url' => self::UPDATE_BASE_URL,
+                'url' => self::VENDOR_URL,
                 'package' => (string) $info['download_url'],
                 'tested' => $this->compatible_tested_version((string) ($info['tested'] ?? '')),
                 'requires' => (string) ($info['requires'] ?? '6.9'),
@@ -392,7 +419,7 @@ final class Feuer_Kontaktform_Updater
                 'slug' => 'feuer-kontaktform',
                 'plugin' => $plugin_file,
                 'new_version' => $this->installed_version(),
-                'url' => self::UPDATE_BASE_URL,
+                'url' => self::VENDOR_URL,
                 'package' => '',
                 'tested' => $this->compatible_tested_version((string) ($info['tested'] ?? '')),
                 'requires' => (string) ($info['requires'] ?? '6.9'),
