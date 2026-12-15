@@ -2,6 +2,23 @@
 
 
 
+## [3.10.2] - 2026-12-15
+
+### Updates
+- Anfragen an den Update-Server (wdmin.com/projekt/plugins/feuer-kontaktform/) senden nur „Feuer-Kontaktform/3.10.2“, keine Adresse der Website, keinen Plugin-Pfad und keine Cookies. Bisher schickte WordPress die Website-Adresse mit.
+
+## [3.10.1] - 2026-12-15
+
+### Abstimmung mit Feuer-Cookie
+- Neue Einstellung „Datenschutz-Link aus Feuer-Cookie übernehmen“ (Einstellungen → Datenschutz, ab Feuer-Cookie 2.0.8). Bei Neuinstallationen eingeschaltet, bei bestehenden Installationen aus. Ohne Feuer-Cookie gilt die eigene URL. Der wirksame Link wird angezeigt.
+- Das Häkchen im Formular bleibt eigenständig: Die Cookie-Auswahl ersetzt nicht die Einwilligung zur Bearbeitung der Anfrage.
+- Turnstile und reCAPTCHA: Der Browser entscheidet nach der Einwilligung, ob das externe Skript lädt. Damit funktionieren auch Seiten aus dem Cache. Ohne Einwilligung erscheint ein Hinweis mit „Cookie-Einstellungen öffnen“; die Anfrage lässt sich trotzdem senden. Neue Datei `assets/js/fk-captcha.js`.
+- Nach einem Fehler beim Senden wird die externe Prüfung zurückgesetzt, weil jede Bestätigung nur einmal gilt.
+- Die eigene Sicherheitsfrage bleibt immer Pflicht.
+
+### Updates
+- Neue Update-Quelle. Adressen und Paketpfade erscheinen nicht mehr in Verwaltung, Protokollen und Fehlermeldungen.
+
 ## [3.10.0] - 2026-12-14
 
 ### Alles im neuen Stil
@@ -516,7 +533,7 @@
 
 - Einstellungen enthalten jetzt neben `Update prüfen` auch `Update jetzt installieren`.
 - Die manuelle Update-Prüfung aktualisiert den WordPress-Update-Transient, damit WordPress das Entwicklerpaket sofort als Update erkennt.
-- Update-Installation nutzt den WordPress `Plugin_Upgrader` und installiert das Paket von `wdmin.com/plugins/feuer-kontaktform/`.
+- Update-Installation nutzt den WordPress `Plugin_Upgrader` und installiert das Paket von `wdmin.com`.
 - Erfolgreiche und fehlgeschlagene Update-Installationen werden in den Protokollen gespeichert.
 
 ## 3.0.12 - 2026-04-22
@@ -624,7 +641,7 @@
 
 ## 2.5.0 - 2026-04-21
 
-- Plugin-Metadaten auf Walter Färber und `wdmin.com/plugins/feuer-kontaktform/` aktualisiert.
+- Plugin-Metadaten auf Walter Färber und `wdmin.com` aktualisiert.
 - Self-hosted Update-Check mit Button in den Einstellungen hinzugefügt.
 - Frontend auf einen einheitlichen Ticket-Wizard mit Datenschutz-Schritt und Ladeanzeige umgestellt.
 - Anfrage Nr., Cookie-ID, Gerätetyp und Datenschutz-Kontext für Anfragen eingeführt.

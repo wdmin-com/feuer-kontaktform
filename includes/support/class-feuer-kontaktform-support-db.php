@@ -81,6 +81,8 @@ final class Feuer_Kontaktform_Support_DB implements Feuer_Kontaktform_Support_Ti
             'dkim_selector' => '',
             'privacy_enabled' => 1,
             'privacy_url' => function_exists('get_privacy_policy_url') ? (string) get_privacy_policy_url() : '',
+            // Aus für bestehende Installationen; create_tables() schaltet es nur bei Neuinstallation ein.
+            'privacy_url_from_cookie' => 0,
             'privacy_text' => 'Ich stimme zu, dass meine Angaben zur Bearbeitung meiner Anfrage verarbeitet werden. Es gilt die Datenschutzerklärung.',
             'privacy_version' => '1',
             'department_access_confirmation_required' => 1,
@@ -105,6 +107,26 @@ final class Feuer_Kontaktform_Support_DB implements Feuer_Kontaktform_Support_Ti
             'ticket_notification_enabled' => 0,
             'ticket_notification_user_ids' => [],
         ];
+    }
+
+    /** Startwerte beim Anlegen der Einstellungen: nur eine echte Neuinstallation übernimmt den Link aus Feuer-Cookie. */
+    public static function initial_settings(string $installed_version): array
+    {
+        return array_merge(self::default_settings(), ['privacy_url_from_cookie' => $installed_version === '' ? 1 : 0]);
+    }
+
+    /** Datenschutz-Link aus Feuer-Cookie (ab 2.0.8) oder '' wenn das Plugin keinen liefert. */
+    public static function cookie_privacy_url(): string
+    {
+        $url = esc_url_raw((string) apply_filters('feuer_cookie_privacy_url', ''));
+        return preg_match('#^https?://#i', $url) === 1 ? $url : '';
+    }
+
+    /** Wirksamer Datenschutz-Link: Feuer-Cookie, wenn eingeschaltet und vorhanden, sonst der eigene. */
+    public static function privacy_url(array $settings): string
+    {
+        $shared = empty($settings['privacy_url_from_cookie']) ? '' : self::cookie_privacy_url();
+        return $shared !== '' ? $shared : (string) ($settings['privacy_url'] ?? '');
     }
 
     public static function default_fields(): array
@@ -394,7 +416,7 @@ final class Feuer_Kontaktform_Support_DB implements Feuer_Kontaktform_Support_Ti
         $this->create_desk_tables($charset);
 
         if (! is_array(get_option(self::OPTION_SETTINGS))) {
-            add_option(self::OPTION_SETTINGS, self::default_settings(), '', false);
+            add_option(self::OPTION_SETTINGS, self::initial_settings($installed_version), '', false);
         }
 
         $this->seed_defaults();

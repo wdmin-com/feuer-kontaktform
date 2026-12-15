@@ -40,10 +40,12 @@ final class Feuer_Kontaktform_Support_Frontend
         wp_register_style('feuer-kontaktform-support-frontend', FEUER_KONTAKTFORM_URL . 'assets/css/support-frontend.css', ['feuer-kontaktform-tokens'], FEUER_KONTAKTFORM_VERSION);
         wp_register_style('feuer-kontaktform-support-frontend-design', FEUER_KONTAKTFORM_URL . 'assets/css/support-frontend-design.css', ['feuer-kontaktform-support-frontend'], FEUER_KONTAKTFORM_VERSION);
         Feuer_Kontaktform_Support_Status_Page::register_mail_script();
-        wp_register_script('feuer-kontaktform-support-frontend', FEUER_KONTAKTFORM_URL . 'assets/js/support-frontend.js', ['feuer-kontaktform-mail'], FEUER_KONTAKTFORM_VERSION, true);
+        // Lädt Turnstile/reCAPTCHA im Browser erst nach Einwilligung in Feuer-Cookie.
+        wp_register_script('feuer-kontaktform-captcha', FEUER_KONTAKTFORM_URL . 'assets/js/fk-captcha.js', [], FEUER_KONTAKTFORM_VERSION, true);
+        wp_register_script('feuer-kontaktform-support-frontend', FEUER_KONTAKTFORM_URL . 'assets/js/support-frontend.js', ['feuer-kontaktform-mail', 'feuer-kontaktform-captcha'], FEUER_KONTAKTFORM_VERSION, true);
         // Einfache Kontaktform: alle Felder sofort sichtbar, nur Abteilung und Thema wählen.
         wp_register_style('feuer-kontaktform-simple', FEUER_KONTAKTFORM_URL . 'assets/css/fk-simple.css', ['feuer-kontaktform-tokens'], FEUER_KONTAKTFORM_VERSION);
-        wp_register_script('feuer-kontaktform-simple', FEUER_KONTAKTFORM_URL . 'assets/js/fk-simple.js', ['feuer-kontaktform-mail'], FEUER_KONTAKTFORM_VERSION, true);
+        wp_register_script('feuer-kontaktform-simple', FEUER_KONTAKTFORM_URL . 'assets/js/fk-simple.js', ['feuer-kontaktform-mail', 'feuer-kontaktform-captcha'], FEUER_KONTAKTFORM_VERSION, true);
     }
 
     /** @param array|string $atts WordPress passes '' when the shortcode has no attributes. */
@@ -185,6 +187,7 @@ final class Feuer_Kontaktform_Support_Frontend
         $topic_id = absint($_POST['topic_id'] ?? 0);
         $privacy = (string) wp_unslash($_POST['privacy'] ?? '') === 'yes';
         $privacy_enabled = ! empty($settings['privacy_enabled']);
+        $privacy_url = Feuer_Kontaktform_Support_DB::privacy_url($settings);
         $captcha_token = sanitize_text_field((string) wp_unslash($_POST['captcha_token'] ?? ''));
         $captcha_answer = sanitize_text_field((string) wp_unslash($_POST['captcha_answer'] ?? ''));
         $honeypot = trim((string) wp_unslash($_POST['company'] ?? ''));
@@ -258,7 +261,7 @@ final class Feuer_Kontaktform_Support_Frontend
             'privacy_required' => $privacy_enabled,
             'privacy_accepted' => $privacy_enabled && $privacy,
             'privacy_version' => $privacy_enabled ? (string) $settings['privacy_version'] : 'deaktiviert',
-            'privacy_url' => $privacy_enabled ? (string) $settings['privacy_url'] : '',
+            'privacy_url' => $privacy_enabled ? $privacy_url : '',
             'consent_text' => $privacy_enabled ? (string) $settings['privacy_text'] : 'Datenschutz-Schritt war in den Plugin-Einstellungen deaktiviert.',
             'ip_address' => $ip_address,
             // FCA visitor analytics uses its own consent-gated pseudonymous ID.
@@ -347,6 +350,7 @@ final class Feuer_Kontaktform_Support_Frontend
         $design = sanitize_key((string) ($settings['design_variant'] ?? 'classic'));
         $field_style = sanitize_key((string) ($settings['field_variant'] ?? 'soft'));
         $privacy_enabled = ! empty($settings['privacy_enabled']);
+        $privacy_url = Feuer_Kontaktform_Support_DB::privacy_url($settings);
 
         if ($simple || $design === 'simple') {
             return $this->render_simple($config, $settings, $captcha, $direct_department, $direct_topic);
@@ -436,7 +440,7 @@ final class Feuer_Kontaktform_Support_Frontend
                     <p class="feuer-kicker">Datenschutz</p>
                     <h2>Sind Sie mit der Verarbeitung personenbezogener Daten einverstanden?</h2>
                     <p><?php echo esc_html((string) $settings['privacy_text']); ?></p>
-                    <?php if ((string) $settings['privacy_url'] !== '') : ?><p><a href="<?php echo esc_url((string) $settings['privacy_url']); ?>" target="_blank" rel="noopener">Datenschutzerklärung öffnen</a></p><?php endif; ?>
+                    <?php if ($privacy_url !== '') : ?><p><a href="<?php echo esc_url($privacy_url); ?>" target="_blank" rel="noopener">Datenschutzerklärung öffnen</a></p><?php endif; ?>
                     <div class="feuer-choice-row">
                         <label class="feuer-privacy-choice is-yes"><input type="radio" name="privacy" value="yes"><span>Ja, ich bin einverstanden</span></label>
                         <label class="feuer-privacy-choice is-no"><input type="radio" name="privacy" value="no"><span>Nein</span></label>
@@ -456,13 +460,7 @@ final class Feuer_Kontaktform_Support_Frontend
                     <p class="feuer-kicker">Sicherheit</p>
                     <h2>Bitte beantworten Sie die Sicherheitsfrage</h2>
                     <label class="feuer-field"><span><?php echo esc_html((string) $captcha['question']); ?></span><input type="number" name="captcha_answer" inputmode="numeric" required></label>
-                    <?php if (! empty($settings['turnstile_enabled']) && (string) $settings['turnstile_site_key'] !== '' && $this->external_resource_allowed('cloudflare-turnstile')) : ?>
-                        <div class="cf-turnstile" data-sitekey="<?php echo esc_attr((string) $settings['turnstile_site_key']); ?>"></div>
-                        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-                    <?php elseif (empty($settings['turnstile_enabled']) && ! empty($settings['recaptcha_enabled']) && (string) $settings['recaptcha_site_key'] !== '' && $this->external_resource_allowed('google-recaptcha')) : ?>
-                        <div class="g-recaptcha" data-sitekey="<?php echo esc_attr((string) $settings['recaptcha_site_key']); ?>"></div>
-                        <script src="https://www.google.com/recaptcha/api.js" async defer></script>
-                    <?php endif; ?>
+                    <?php $this->render_external_captcha($settings, 'feuer-captcha-notice', ''); ?>
                     <div class="feuer-step-actions"><button type="button" data-prev>Zurück</button><button type="submit" class="button-primary">Anfrage senden</button></div>
                 </section>
 
@@ -492,6 +490,7 @@ final class Feuer_Kontaktform_Support_Frontend
         wp_enqueue_script('feuer-kontaktform-simple');
 
         $privacy_enabled = ! empty($settings['privacy_enabled']);
+        $privacy_url = Feuer_Kontaktform_Support_DB::privacy_url($settings);
         $single_department = count($config) === 1 ? (int) $config[0]['id'] : 0;
         $department_id = $direct_department ?: $single_department;
         $hide_department = $direct_department > 0 || $single_department > 0;
@@ -559,22 +558,16 @@ final class Feuer_Kontaktform_Support_Frontend
                         <label for="<?php echo esc_attr($uid); ?>-cap" data-captcha-question>Sicherheitsfrage: <?php echo esc_html((string) $captcha['question']); ?></label>
                         <em class="fk-f__error"></em>
                     </div>
-                    <?php if (! empty($settings['turnstile_enabled']) && (string) $settings['turnstile_site_key'] !== '' && $this->external_resource_allowed('cloudflare-turnstile')) : ?>
-                        <div class="cf-turnstile" data-sitekey="<?php echo esc_attr((string) $settings['turnstile_site_key']); ?>"></div>
-                        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-                    <?php elseif (empty($settings['turnstile_enabled']) && ! empty($settings['recaptcha_enabled']) && (string) $settings['recaptcha_site_key'] !== '' && $this->external_resource_allowed('google-recaptcha')) : ?>
-                        <div class="g-recaptcha" data-sitekey="<?php echo esc_attr((string) $settings['recaptcha_site_key']); ?>"></div>
-                        <script src="https://www.google.com/recaptcha/api.js" async defer></script>
-                    <?php endif; ?>
                     <?php if ($privacy_enabled) : ?>
                         <label class="fk-simple__privacy" data-field-key="__privacy">
                             <input type="checkbox" name="privacy" value="yes">
                             <span class="fk-simple__tick" aria-hidden="true"></span>
                             <span><?php echo esc_html((string) $settings['privacy_text']); ?>
-                                <?php if ((string) $settings['privacy_url'] !== '') : ?> <a href="<?php echo esc_url((string) $settings['privacy_url']); ?>" target="_blank" rel="noopener">Datenschutzerklärung</a><?php endif; ?></span>
+                                <?php if ($privacy_url !== '') : ?> <a href="<?php echo esc_url($privacy_url); ?>" target="_blank" rel="noopener">Datenschutzerklärung</a><?php endif; ?></span>
                             <em class="fk-f__error"></em>
                         </label>
                     <?php endif; ?>
+                    <?php $this->render_external_captcha($settings, 'fk-simple__message', 'fk-simple__ghost'); ?>
                 </div>
 
                 <div class="fk-simple__message" data-message role="status" aria-live="polite" hidden></div>
@@ -820,37 +813,75 @@ final class Feuer_Kontaktform_Support_Frontend
         return is_string($expected) && hash_equals($expected, trim($answer));
     }
 
-    private function validate_external_antispam(array $settings): array
+    /**
+     * Eingerichteter externer Spam-Schutz (höchstens einer) oder [].
+     *
+     * @return array{}|array{provider:string,resource:string,label:string,site_key:string,secret:string,token_field:string,verify_url:string}
+     */
+    public static function external_captcha(array $settings): array
     {
         if (! empty($settings['turnstile_enabled'])) {
-            if (! $this->external_resource_allowed('cloudflare-turnstile')) {
-                return ['error' => ''];
-            }
-
-            $token = sanitize_text_field((string) wp_unslash($_POST['cf-turnstile-response'] ?? ''));
-            $secret = (string) ($settings['turnstile_secret_key'] ?? '');
-            if ($secret === '' || $token === '') {
-                return ['error' => 'Bitte bestätigen Sie die Sicherheitsprüfung.'];
-            }
-
-            return $this->verify_antispam_token('https://challenges.cloudflare.com/turnstile/v0/siteverify', $secret, $token);
+            $captcha = [
+                'provider' => 'turnstile',
+                'resource' => 'cloudflare-turnstile',
+                'label' => 'Cloudflare Turnstile',
+                'site_key' => (string) ($settings['turnstile_site_key'] ?? ''),
+                'secret' => (string) ($settings['turnstile_secret_key'] ?? ''),
+                'token_field' => 'cf-turnstile-response',
+                'verify_url' => 'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+            ];
+        } elseif (! empty($settings['recaptcha_enabled'])) {
+            $captcha = [
+                'provider' => 'recaptcha',
+                'resource' => 'google-recaptcha',
+                'label' => 'Google reCAPTCHA',
+                'site_key' => (string) ($settings['recaptcha_site_key'] ?? ''),
+                'secret' => (string) ($settings['recaptcha_secret_key'] ?? ''),
+                'token_field' => 'g-recaptcha-response',
+                'verify_url' => 'https://www.google.com/recaptcha/api/siteverify',
+            ];
+        } else {
+            return [];
         }
 
-        if (! empty($settings['recaptcha_enabled'])) {
-            if (! $this->external_resource_allowed('google-recaptcha')) {
-                return ['error' => ''];
-            }
+        return $captcha['site_key'] === '' ? [] : $captcha;
+    }
 
-            $token = sanitize_text_field((string) wp_unslash($_POST['g-recaptcha-response'] ?? ''));
-            $secret = (string) ($settings['recaptcha_secret_key'] ?? '');
-            if ($secret === '' || $token === '') {
-                return ['error' => 'Bitte bestätigen Sie die Sicherheitsprüfung.'];
-            }
+    /** Platzhalter ohne externes Skript: ob geladen wird, entscheidet fk-captcha.js im Browser (cache-sicher). */
+    private function render_external_captcha(array $settings, string $notice_class, string $button_class): void
+    {
+        $captcha = self::external_captcha($settings);
+        if ($captcha === []) {
+            return;
+        }
+        ?>
+                    <div class="fk-captcha" data-fk-captcha data-provider="<?php echo esc_attr($captcha['provider']); ?>" data-resource="<?php echo esc_attr($captcha['resource']); ?>" data-sitekey="<?php echo esc_attr($captcha['site_key']); ?>" hidden>
+                        <input type="hidden" name="external_captcha" value="" data-fk-captcha-loaded>
+                        <div data-fk-captcha-widget></div>
+                        <div class="<?php echo esc_attr($notice_class); ?>" data-fk-captcha-notice hidden>
+                            <p>Der zusätzliche Spam-Schutz (<?php echo esc_html($captcha['label']); ?>) ist ohne Ihre Cookie-Einwilligung ausgeschaltet. Sie können die Anfrage trotzdem senden. Wenn Sie die Cookie-Auswahl ändern, lädt die Seite neu und Ihre Eingaben gehen verloren.</p>
+                            <button type="button" class="<?php echo esc_attr($button_class); ?>" data-fk-captcha-settings>Cookie-Einstellungen öffnen</button>
+                        </div>
+                    </div>
+        <?php
+    }
 
-            return $this->verify_antispam_token('https://www.google.com/recaptcha/api/siteverify', $secret, $token);
+    private function validate_external_antispam(array $settings): array
+    {
+        $captcha = self::external_captcha($settings);
+        // Nur prüfen, was der Absender auch sehen konnte: Skript geladen (fk-captcha.js) und Einwilligung gültig.
+        // Die eigene Sicherheitsfrage ist davon unabhängig immer Pflicht.
+        $loaded = sanitize_key((string) wp_unslash($_POST['external_captcha'] ?? '')) === 'loaded';
+        if ($captcha === [] || ! $loaded || ! $this->external_resource_allowed($captcha['resource'])) {
+            return ['error' => ''];
         }
 
-        return ['error' => ''];
+        $token = sanitize_text_field((string) wp_unslash($_POST[$captcha['token_field']] ?? ''));
+        if ($captcha['secret'] === '' || $token === '') {
+            return ['error' => 'Bitte bestätigen Sie die Sicherheitsprüfung.'];
+        }
+
+        return $this->verify_antispam_token($captcha['verify_url'], $captcha['secret'], $token);
     }
 
     private function external_resource_allowed(string $resource): bool

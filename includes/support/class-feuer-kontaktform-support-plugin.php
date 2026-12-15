@@ -93,7 +93,6 @@ final class Feuer_Kontaktform_Support_Plugin
         add_filter('cron_schedules', [self::class, 'cron_schedules']);
         add_filter('wp_privacy_personal_data_exporters', [$this, 'register_privacy_exporter']);
         add_filter('wp_privacy_personal_data_erasers', [$this, 'register_privacy_eraser']);
-        add_filter('feuer_cookie_analytics_analytics_event_definitions', [$this, 'register_analytics_events']);
         $this->updater->register();
         $this->admin->register();
         $this->frontend->register();
@@ -765,13 +764,6 @@ final class Feuer_Kontaktform_Support_Plugin
     }
 
     /** Registriert datensparsame Ereignisse für die optionale FCA-Besucherstatistik. */
-    public function register_analytics_events(array $events): array
-    {
-        $events['contact_form_submitted'] = 'Kontaktformular gesendet';
-
-        return $events;
-    }
-
     public function register_privacy_eraser(array $erasers): array
     {
         $erasers['feuer-kontaktform'] = [
