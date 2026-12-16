@@ -29,5 +29,8 @@ require $root . '/includes/support/class-feuer-kontaktform-support-reports.php';
 require $root . '/includes/support/class-feuer-kontaktform-support-rest-desk.php';
 require $root . '/includes/support/class-feuer-kontaktform-support-routing.php';
 require $root . '/includes/support/class-feuer-kontaktform-support-rest-routing.php';
+require $root . '/includes/support/trait-feuer-kontaktform-support-desk-queries.php';
+require $root . '/includes/support/class-feuer-kontaktform-support-db.php';
+require $root . '/includes/support/class-feuer-kontaktform-support-frontend.php';
 
 require __DIR__ . '/Support/InMemoryStore.php';
