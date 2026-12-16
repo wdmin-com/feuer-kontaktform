@@ -227,16 +227,6 @@ final class Feuer_Kontaktform_Support_Frontend
         }
 
         $fields = $values['fields'];
-        // Gewünschter Rückmeldeweg (einfache Kontaktform): E-Mail oder Rückruf.
-        $reply_channel = sanitize_key((string) wp_unslash($_POST['reply_channel'] ?? ''));
-        if ($reply_channel === 'telefon') {
-            if (array_key_exists('telefon', $fields) && trim((string) $fields['telefon']) === '') {
-                wp_send_json_error(['message' => 'Bitte korrigieren Sie die markierten Felder.', 'fieldErrors' => ['telefon' => 'Für einen Rückruf brauchen wir Ihre Telefonnummer.']], 400);
-            }
-            $fields['rueckmeldung'] = 'Rückruf per Telefon';
-        } elseif ($reply_channel === 'email') {
-            $fields['rueckmeldung'] = 'Antwort per E-Mail';
-        }
         $sender_email = (string) ($fields['email'] ?? '');
         $ip_address = $this->current_ip();
         if ($this->db->has_recent_ticket($ip_address, $sender_email, (int) ($settings['rate_limit_minutes'] ?? 10))) {
@@ -545,12 +535,6 @@ final class Feuer_Kontaktform_Support_Frontend
                 </div>
 
                 <div class="fk-simple__fields" data-fields></div>
-
-                <fieldset class="fk-simple__reply fk-reveal">
-                    <legend>Wie sollen wir uns melden?</legend>
-                    <label class="fk-pill"><input type="radio" name="reply_channel" value="email" checked><span><?php echo $envelope; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?>Per E-Mail</span></label>
-                    <label class="fk-pill"><input type="radio" name="reply_channel" value="telefon"><span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6.6 3.5h3l1.5 4-2 1.3a11 11 0 0 0 6 6l1.4-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7a2 2 0 0 1 2.1-2.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Rückruf per Telefon</span></label>
-                </fieldset>
 
                 <div class="fk-simple__check fk-reveal">
                     <div class="fk-f fk-f--captcha" data-field-key="__captcha">

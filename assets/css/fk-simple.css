@@ -75,19 +75,6 @@
 .fk-f.is-pulsing select, .fk-f.is-pulsing input { animation: fks-pulse .7s var(--fks-ease); }
 .is-shaking { animation: fks-shake .42s ease-in-out; }
 
-/* Rückmeldeweg */
-.fk-simple__reply { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; border: 0; }
-.fk-simple__reply legend { width: 100%; margin: 0 0 8px; padding: 0; color: var(--fks-ink); font-size: 15px; font-weight: 600; }
-.fk-pill { position: relative; cursor: pointer; }
-.fk-pill input { position: absolute; opacity: 0; pointer-events: none; }
-.fk-pill span { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; padding: 8px 16px; border: 1px solid var(--fks-line); border-radius: 999px; background: #fff; color: var(--fks-ink); font-size: 15px; transition: border-color .18s, background-color .18s, color .18s, transform .18s var(--fks-ease); }
-.fk-pill span svg { width: 18px; height: 18px; color: var(--fks-muted); transition: color .18s; }
-.fk-pill:hover span { border-color: #b9c4d0; }
-.fk-pill input:checked + span { border-color: var(--fks-red); background: color-mix(in srgb, var(--fks-red) 8%, #fff); color: var(--fks-red-dark); }
-.fk-pill input:checked + span svg { color: var(--fks-red); }
-.fk-pill input:focus-visible + span { outline: 2px solid var(--fks-red); outline-offset: 2px; }
-.fk-pill:active span { transform: scale(.97); }
-
 /* Sicherheitsfrage + Datenschutz */
 .fk-simple__check { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 16px; align-items: start; }
 .fk-simple__privacy { position: relative; display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; padding: 12px 14px; border: 1px solid var(--fks-line); border-radius: 10px; background: var(--fks-soft); color: var(--fks-muted); font-size: 14px; line-height: 1.45; cursor: pointer; }

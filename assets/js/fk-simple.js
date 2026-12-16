@@ -264,8 +264,6 @@
           });
         }
       });
-      // Bei Rückruf ist das Telefon Pflicht.
-      syncReplyChannel();
     }
 
     function fillTopics(animate) {
@@ -301,25 +299,6 @@
     function onTopic(animate) {
       var t = topic();
       renderFields(t && t.fields && t.fields.length ? t.fields : defaults, animate);
-    }
-
-    function syncReplyChannel() {
-      var phone = form.querySelector('[data-field-key="telefon"]');
-      var choice = form.querySelector('input[name="reply_channel"]:checked');
-      var callback = choice && choice.value === 'telefon';
-      if (!phone) return;
-      var control = phone.querySelector('input');
-      var label = phone.querySelector('label');
-      if (!control || !label) return;
-      if (!phone.hasAttribute('data-was-required')) {
-        phone.setAttribute('data-was-required', control.getAttribute('data-required') === '1' ? '1' : '0');
-      }
-      var base = label.textContent.replace(/\s\*$/, '');
-      var required = callback || phone.getAttribute('data-was-required') === '1';
-      if (required) control.setAttribute('data-required', '1');
-      else control.removeAttribute('data-required');
-      label.textContent = base + (required ? ' *' : '');
-      if (callback) pulse(phone, 'is-pulsing');
     }
 
     function validate() {
@@ -495,9 +474,6 @@
       fillTopics(true);
     });
     topSelect.addEventListener('change', function () { onTopic(true); });
-    qsa(form, 'input[name="reply_channel"]').forEach(function (radio) {
-      radio.addEventListener('change', syncReplyChannel);
-    });
     var privacy = form.querySelector('[data-field-key="__privacy"] input');
     if (privacy) privacy.addEventListener('change', function () { setError(privacy.closest('[data-field-key]'), ''); });
     form.addEventListener('submit', function (event) {
