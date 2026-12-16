@@ -19,6 +19,37 @@ final class Feuer_Kontaktform_Updater
         add_filter('plugins_api', [$this, 'plugin_info'], 20, 3);
         add_filter('upgrader_pre_download', [$this, 'download_package'], 10, 2);
         add_action('upgrader_process_complete', [$this, 'clear_cache']);
+        add_filter('http_request_args', [$this, 'anonymize_update_request'], 10, 2);
+    }
+
+    /**
+     * Anfragen an den Update-Server tragen keine Adresse dieser Website, keinen
+     * Plugin-Pfad und keine Cookies, nur "Feuer-Kontaktform/<Version>".
+     * WordPress würde sonst "WordPress/x.y; https://<Website>" senden.
+     *
+     * @param mixed $args
+     * @param mixed $url
+     * @return mixed
+     */
+    public function anonymize_update_request($args, $url)
+    {
+        if (! is_array($args) || ! is_string($url) || ! str_starts_with($url, self::base_url())) {
+            return $args;
+        }
+
+        $args['user-agent'] = 'Feuer-Kontaktform/' . FEUER_KONTAKTFORM_VERSION;
+        $headers = isset($args['headers']) && is_array($args['headers']) ? $args['headers'] : [];
+
+        foreach (array_keys($headers) as $name) {
+            if (in_array(strtolower((string) $name), ['referer', 'user-agent', 'cookie', 'authorization'], true)) {
+                unset($headers[$name]);
+            }
+        }
+
+        $args['headers'] = $headers;
+        $args['cookies'] = [];
+
+        return $args;
     }
 
     /** Update-Adresse; für Testserver per Konstante oder Filter änderbar (nur https). */

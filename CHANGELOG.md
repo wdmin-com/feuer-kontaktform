@@ -2,6 +2,11 @@
 
 
 
+## [3.10.2] - 2026-12-15
+
+### Updates
+- Anfragen an den Update-Server (wdmin.com/projekt/plugins/feuer-kontaktform/) senden nur „Feuer-Kontaktform/3.10.2“, keine Adresse der Website, keinen Plugin-Pfad und keine Cookies. Bisher schickte WordPress die Website-Adresse mit.
+
 ## [3.10.1] - 2026-12-15
 
 ### Abstimmung mit Feuer-Cookie
