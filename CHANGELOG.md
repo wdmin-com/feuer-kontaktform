@@ -2,6 +2,12 @@
 
 
 
+## [3.11.2] - 2026-12-16
+
+### „Teilen“ leichter zu finden
+- Knopf „Teilen“ jetzt auch in jeder Zeile des Ticket-Desks, in der klassischen Liste und auf der Vorschauseite ohne Anmeldung. Dort führt er über die Anmeldung zum Teilen.
+- Vorschauseite: „Nachricht teilen“ steht oben, direkt unter den Knöpfen.
+
 ## [3.11.1] - 2026-12-16
 
 ### Vorschau-Link: 12 Stunden offen, danach mit Anmeldung

@@ -817,6 +817,7 @@ final class Feuer_Kontaktform_Support_Admin
                         </details>
                         <?php if ($can_reply) : ?>
                             <div class="feuer-ticket-quick-actions" aria-label="Schnellaktionen für Anfrage <?php echo esc_attr((string) $ticket['ticket_code']); ?>">
+                                <?php if ($view === 'active' || $view === 'archived') : ?><a class="button" href="<?php echo esc_url(Feuer_Kontaktform_Support_Share_Page::team_url((int) $ticket['id']) . '#teilen'); ?>" target="_blank" rel="noopener" title="Link zum Ansehen erstellen">Teilen</a><?php endif; ?>
                                 <?php if ($view === 'active') : ?>
                                     <form method="post"><?php wp_nonce_field('feuer_support_admin'); ?><input type="hidden" name="feuer_support_action" value="mark_ticket_spam"><input type="hidden" name="ticket_id" value="<?php echo esc_attr((string) $ticket['id']); ?>"><button class="button" title="Als Spam markieren">Spam</button></form>
                                     <form method="post"><?php wp_nonce_field('feuer_support_admin'); ?><input type="hidden" name="feuer_support_action" value="archive_ticket"><input type="hidden" name="ticket_id" value="<?php echo esc_attr((string) $ticket['id']); ?>"><button class="button">Archivieren</button></form>

@@ -99,6 +99,7 @@ final class SharePageTest extends TestCase
         self::assertStringContainsString('Hallo &lt;b&gt;Team', $html);
         self::assertStringContainsString('Montag', $html);
         self::assertStringContainsString('Zum Bearbeiten anmelden', $html);
+        self::assertStringContainsString(rawurlencode('#teilen'), $html);
         foreach (['anna@example.org', '0171 234', 'Interne Info', '<textarea', 'fk_operation'] as $hidden) {
             self::assertStringNotContainsString($hidden, $html);
         }

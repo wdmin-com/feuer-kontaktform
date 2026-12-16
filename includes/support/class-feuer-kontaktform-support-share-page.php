@@ -303,6 +303,7 @@ final class Feuer_Kontaktform_Support_Share_Page
             . $notice
             . $this->actions_html($ticket, $self_url, $is_team)
             . ($shared_url !== '' ? $this->shared_html($ticket, $shared_url) : '')
+            . $this->share_html($ticket, $self_url)
             . $this->fields_html($ticket)
             . '<h2 class="fk-heading">Nachricht</h2>'
             . $this->messages_html($ticket, $is_team);
@@ -315,7 +316,6 @@ final class Feuer_Kontaktform_Support_Share_Page
                 . '<span class="fk-hint">Geht per E-Mail an den Absender.</span></div></form>';
         }
 
-        $html .= $this->share_html($ticket, $self_url);
         if ($expires > time()) {
             $html .= '<p class="fk-hint">Dieser Link öffnet sich bis ' . esc_html(self::moment($expires)) . ' ohne Anmeldung. Wer ihn hat, kann die Nachricht bis dahin lesen.</p>';
         } elseif ($expires > 0) {
@@ -384,9 +384,10 @@ final class Feuer_Kontaktform_Support_Share_Page
                 . '<a class="fk-button fk-button--ghost" href="' . esc_url(Feuer_Kontaktform_Support_Notifications::desk_url((int) $ticket['id'])) . '">Im Ticket-Desk öffnen</a></form>';
         } elseif (! is_user_logged_in()) {
             $buttons = '<div class="fk-row"><a class="fk-button" href="' . esc_url(wp_login_url($self_url)) . '">' . self::icon('admin-users') . 'Zum Bearbeiten anmelden</a>'
-                . '<span class="fk-hint">Antworten, teilen und verschieben kann nur das Team.</span></div>';
+                . '<a class="fk-button" href="' . esc_url(wp_login_url($self_url . '#teilen')) . '">' . self::icon('share') . 'Teilen</a>'
+                . '<span class="fk-hint">Nur für das Team, nach der Anmeldung.</span></div>';
         } elseif ($is_team) {
-            $buttons = '<p class="fk-hint">Ihr Benutzerkonto darf Anfragen ansehen, aber nicht bearbeiten.</p>';
+            $buttons = '<p class="fk-hint">Ihr Benutzerkonto darf Anfragen ansehen, aber nicht bearbeiten oder teilen.</p>';
         }
 
         return $buttons;

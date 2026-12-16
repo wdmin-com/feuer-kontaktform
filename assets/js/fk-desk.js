@@ -88,6 +88,15 @@
   }
 
   /** Aktion als Knopf mit Symbol und Text. */
+  // Öffnet die Vorschauseite, auf der das Team Links zum Teilen erstellt.
+  function shareLink(t, className) {
+    if (!t.share_url || t.status === 'spam' || t.status === 'trash') { return null; }
+    return h('a', {
+      className: className, href: t.share_url, target: '_blank', rel: 'noopener', title: 'Link zum Ansehen erstellen', 'aria-label': 'Teilen: Anfrage ' + t.code,
+      onClick: function (e) { e.stopPropagation(); }
+    }, h(Icon, { name: 'share' }), 'Teilen');
+  }
+
   function ActionButton(props) {
     var action = props.action;
     var label = props.short ? (QUICK_LABELS[action] || ACTION_LABELS[action]) : ACTION_LABELS[action];
@@ -146,7 +155,8 @@
         }, h(Icon, { name: 'email' }), 'Antworten'),
         quickActions(t.status).map(function (action) {
           return h(ActionButton, { key: action, action: action, short: true, code: t.code, className: 'fk-button--sm', disabled: props.busy, onAction: function (a) { props.onAction(t.id, a, t.status); } });
-        })) : null);
+        }),
+        shareLink(t, 'fk-button fk-button--sm')) : null);
   }
 
   function SkeletonRows() {
@@ -430,7 +440,7 @@
           workflow.concat(quick).map(function (action) {
             return h(ActionButton, { key: action, action: action, short: true, disabled: props.busy, onAction: props.onAction });
           }),
-          t.share_url && t.status !== 'spam' && t.status !== 'trash' ? h('a', { className: 'fk-button', href: t.share_url, target: '_blank', rel: 'noopener' }, h(Icon, { name: 'share' }), 'Teilen') : null) : null),
+          shareLink(t, 'fk-button')) : null),
 
       h('dl', { className: 'fk-desk-props' },
         h('div', null, h('dt', null, 'Priorität'), h('dd', null,

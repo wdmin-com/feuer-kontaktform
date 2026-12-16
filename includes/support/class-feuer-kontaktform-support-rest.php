@@ -422,6 +422,7 @@ final class Feuer_Kontaktform_Support_Rest
             'origin' => (string) ($ticket['origin'] ?? 'web_form'),
             'subject' => (string) ($ticket['subject'] ?? '') !== '' ? (string) $ticket['subject'] : (string) ($ticket['topic_title'] ?? ''),
             'excerpt' => self::excerpt($ticket),
+            'share_url' => Feuer_Kontaktform_Support_Share_Page::team_url((int) ($ticket['id'] ?? 0)) . '#teilen',
             'status' => $status,
             'status_label' => self::STATUS_LABELS[$status] ?? $status,
             'department' => ['id' => (int) ($ticket['department_id'] ?? 0), 'name' => (string) ($ticket['department_name'] ?? '')],
@@ -516,7 +517,6 @@ final class Feuer_Kontaktform_Support_Rest
             'tags' => $this->store->get_tags($ticket_id),
             'held_status' => (string) ($ticket['held_status'] ?? ''),
             'resolved_at' => $this->iso_date((string) ($ticket['resolved_at'] ?? '')),
-            'share_url' => Feuer_Kontaktform_Support_Share_Page::team_url((int) $ticket['id']) . '#teilen',
             'status_url' => class_exists('Feuer_Kontaktform_Support_Status_Page') ? Feuer_Kontaktform_Support_Status_Page::url($ticket) : '',
             'events' => array_map(fn (array $e): array => [
                 'id' => (int) $e['id'],
