@@ -3,7 +3,7 @@
  * Plugin Name: Feuer-Kontaktform
  * Plugin URI: https://wdmin.com/
   * Description: Support- und Anfrageformular für Freiwillige Feuerwehren mit Abteilungen, Themen, Datenschutz, AJAX-Wizard, Protokollen und Entwickler-Updates.
- * Version: 3.11.2
+ * Version: 3.12.0
   * Author: Walter Färber
  * Author URI: https://wdmin.com/
  * Requires at least: 7.1
@@ -17,7 +17,7 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
-define('FEUER_KONTAKTFORM_VERSION', '3.11.2');
+define('FEUER_KONTAKTFORM_VERSION', '3.12.0');
 define('FEUER_KONTAKTFORM_FILE', __FILE__);
 define('FEUER_KONTAKTFORM_PATH', plugin_dir_path(__FILE__));
 define('FEUER_KONTAKTFORM_URL', plugin_dir_url(__FILE__));
@@ -29,6 +29,7 @@ require_once FEUER_KONTAKTFORM_PATH . 'includes/support/trait-feuer-kontaktform-
 require_once FEUER_KONTAKTFORM_PATH . 'includes/support/class-feuer-kontaktform-support-db.php';
 require_once FEUER_KONTAKTFORM_PATH . 'includes/support/class-feuer-kontaktform-support-access.php';
 require_once FEUER_KONTAKTFORM_PATH . 'includes/support/class-feuer-kontaktform-support-ticket-service.php';
+require_once FEUER_KONTAKTFORM_PATH . 'includes/support/class-feuer-kontaktform-support-blocklist.php';
 require_once FEUER_KONTAKTFORM_PATH . 'includes/support/class-feuer-kontaktform-support-mailer.php';
 require_once FEUER_KONTAKTFORM_PATH . 'includes/support/class-feuer-kontaktform-support-mime-message.php';
 require_once FEUER_KONTAKTFORM_PATH . 'includes/support/class-feuer-kontaktform-support-imap-client.php';

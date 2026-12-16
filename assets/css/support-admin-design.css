@@ -628,6 +628,8 @@
 }
 .feuer-ticket-bulk-label { color: var(--fk-color-text-muted); font-size: 12px; font-weight: 600; }
 .feuer-ticket-bulk-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.feuer-blocked-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.feuer-blocked-actions form { margin: 0; }
 .feuer-ticket-bulk-form .button { min-height: 38px; }
 .feuer-ticket-bulk-form .description { margin: 0; font-size: 11px; }
 .feuer-ticket-list { gap: 8px; }

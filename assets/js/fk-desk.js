@@ -87,7 +87,6 @@
     return ['archive', 'spam', 'trash'];
   }
 
-  /** Aktion als Knopf mit Symbol und Text. */
   // Öffnet die Vorschauseite, auf der das Team Links zum Teilen erstellt.
   function shareLink(t, className) {
     if (!t.share_url || t.status === 'spam' || t.status === 'trash') { return null; }
@@ -97,6 +96,20 @@
     }, h(Icon, { name: 'share' }), 'Teilen');
   }
 
+  /** Absender blockieren oder Blockierung aufheben. */
+  function BlockButton(props) {
+    var t = props.ticket;
+    if (!t.sender || !t.sender.email) { return null; }
+    var label = t.blocked ? 'Blockierung aufheben' : 'Kontakt blockieren';
+    return h('button', {
+      type: 'button', disabled: props.disabled, 'aria-label': label + ': ' + t.sender.email,
+      title: t.blocked ? 'Neue Nachrichten kommen wieder normal an' : 'Neue Nachrichten dieser Adresse landen im Spam',
+      className: 'fk-button' + (props.className ? ' ' + props.className : '') + (t.blocked ? '' : ' fk-button--danger'),
+      onClick: function (e) { e.stopPropagation(); props.onBlock(t.id, !t.blocked, t.status); }
+    }, h(Icon, { name: t.blocked ? 'undo' : 'dismiss' }), label);
+  }
+
+  /** Aktion als Knopf mit Symbol und Text. */
   function ActionButton(props) {
     var action = props.action;
     var label = props.short ? (QUICK_LABELS[action] || ACTION_LABELS[action]) : ACTION_LABELS[action];
@@ -156,7 +169,8 @@
         quickActions(t.status).map(function (action) {
           return h(ActionButton, { key: action, action: action, short: true, code: t.code, className: 'fk-button--sm', disabled: props.busy, onAction: function (a) { props.onAction(t.id, a, t.status); } });
         }),
-        shareLink(t, 'fk-button fk-button--sm')) : null);
+        shareLink(t, 'fk-button fk-button--sm'),
+        h(BlockButton, { ticket: t, className: 'fk-button--sm', disabled: props.busy, onBlock: props.onBlock })) : null);
   }
 
   function SkeletonRows() {
@@ -440,7 +454,8 @@
           workflow.concat(quick).map(function (action) {
             return h(ActionButton, { key: action, action: action, short: true, disabled: props.busy, onAction: props.onAction });
           }),
-          shareLink(t, 'fk-button')) : null),
+          shareLink(t, 'fk-button'),
+          h(BlockButton, { ticket: t, disabled: props.busy, onBlock: props.onBlock })) : null),
 
       h('dl', { className: 'fk-desk-props' },
         h('div', null, h('dt', null, 'Priorität'), h('dd', null,
@@ -713,6 +728,28 @@
       }).finally(function () { setBusy(false); });
     }
 
+    /** Blockiert den Absender (die Anfrage geht in den Spam) oder hebt die Blockierung auf. */
+    function blockContact(id, blocked, previousStatus) {
+      setBusy(true);
+      var flight = blocked && !HOLD[previousStatus] ? throwRows([id], 'spam') : null;
+      var send = function (value) { return ui.api('/tickets/' + id + '/block', { method: 'POST', data: { blocked: value } }); };
+      return send(blocked).then(function (data) {
+        if (data.id === currentId) { setDetail({ data: data, loading: false, error: '' }); }
+        ui.toast(blocked ? 'Kontakt blockiert. Neue Nachrichten landen im Spam.' : 'Blockierung aufgehoben', blocked ? {
+          actionLabel: 'Rückgängig',
+          onAction: function () {
+            send(false).then(function () { return runSequence(id, data.status !== previousStatus ? undoActions(previousStatus, data.status) : []); })
+              .then(function () { refreshAll(); if (id === currentId) { loadDetail(id, true); } ui.toast('Rückgängig gemacht'); })
+              .catch(function (err) { ui.toast(ui.errorMessage(err), { tone: 'error' }); });
+          }
+        } : {});
+        return (flight ? flight.done : Promise.resolve()).then(refreshAll);
+      }).catch(function (err) {
+        if (flight) { flight.restore(); }
+        ui.toast(ui.errorMessage(err), { tone: 'error' });
+      }).finally(function () { setBusy(false); });
+    }
+
     function bulkAction(action) {
       var ids = selected.slice();
       var previous = {};
@@ -841,6 +878,7 @@
         h('div', { className: 'fk-desk-nav__foot' },
           h('button', { type: 'button', className: 'fk-desk-nav__link', onClick: function () { setNotify(true); } }, h(Icon, { name: 'bell' }), 'Meine Benachrichtigungen'),
           h('button', { type: 'button', className: 'fk-desk-nav__link', onClick: function () { setHelp(true); } }, h(Icon, { name: 'editor-help' }), 'Tastenkürzel'),
+          h('a', { className: 'fk-desk-nav__link', href: config.blockedUrl }, h(Icon, { name: 'dismiss' }), 'Blockierte Kontakte'),
           h('a', { className: 'fk-desk-nav__link', href: config.legacyUrl }, h(Icon, { name: 'list-view' }), 'Klassische Ansicht'))),
 
       h('section', { className: 'fk-desk-list', 'aria-label': 'Anfragen' },
@@ -881,7 +919,7 @@
           : h(ui.Empty, { icon: view === 'trash' ? 'trash' : 'yes-alt', art: ['unresolved', 'mine', 'unassigned', 'overdue'].indexOf(view) !== -1 ? 'done' : '', title: empty[0], text: empty[1] })) : null,
         list.items.length ? h('div', { key: 'rows-' + view, ref: rowsRef, className: 'fk-desk-rows', role: 'listbox', 'aria-label': currentNav.label },
           list.items.map(function (t) {
-            return h(TicketRow, { key: t.id, ticket: t, current: t.id === currentId, selected: selected.indexOf(t.id) !== -1, busy: busy, onOpen: openTicket, onToggle: toggle, onReply: replyTo, onAction: applyAction });
+            return h(TicketRow, { key: t.id, ticket: t, current: t.id === currentId, selected: selected.indexOf(t.id) !== -1, busy: busy, onOpen: openTicket, onToggle: toggle, onReply: replyTo, onAction: applyAction, onBlock: blockContact });
           })) : null,
         list.pages > 1 ? h('div', { className: 'fk-desk-pager' },
           h('button', { type: 'button', className: 'fk-button fk-button--sm', disabled: page <= 1, onClick: function () { setPage(page - 1); } }, '‹ Zurück'),
@@ -900,6 +938,7 @@
           onReply: replyTo,
           onFocused: function () { setFocusSignal(null); },
           onAction: function (action) { applyAction(detail.data.id, action, detail.data.status); },
+          onBlock: blockContact,
           onPriority: function (priority) { updateTicket('/priority', { priority: priority }, 'Priorität geändert'); },
           onDepartment: function (departmentId) { moveDepartment(departmentId); },
           onAssign: function (userId) { updateTicket('/assign', { user_id: userId }, userId ? 'Zuständigkeit gespeichert' : 'Zuständigkeit entfernt'); },

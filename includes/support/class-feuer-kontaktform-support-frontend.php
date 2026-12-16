@@ -293,12 +293,17 @@ final class Feuer_Kontaktform_Support_Frontend
         if (is_array($stored) && ! empty($stored['created_at'])) {
             $ticket['created_at'] = (string) $stored['created_at'];
         }
-        $mail = $this->mailer->send_ticket($ticket, $department, $topic, $settings);
-        $this->db->record_delivery_attempt(
-            $ticket_id,
-            (string) ($mail['recipient'] ?? $recipient),
-            $mail
-        );
+        if (Feuer_Kontaktform_Support_Blocklist::is_blocked($sender_email)) {
+            // Liegt im Spam: keine Weiterleitung, keine Autoantwort. Der Absender sieht die normale Bestätigung.
+            $mail = ['success' => true];
+        } else {
+            $mail = $this->mailer->send_ticket($ticket, $department, $topic, $settings);
+            $this->db->record_delivery_attempt(
+                $ticket_id,
+                (string) ($mail['recipient'] ?? $recipient),
+                $mail
+            );
+        }
 
         $message = empty($mail['success'])
             ? 'Ihre Anfrage wurde gespeichert, aber die Weiterleitung per E-Mail ist technisch fehlgeschlagen. Der Administrator kann den Versand erneut ausführen. Ihre Anfrage Nr. lautet ' . $ticket_code . '.'

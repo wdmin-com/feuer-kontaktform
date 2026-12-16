@@ -15,6 +15,7 @@ require $root . '/includes/support/interface-feuer-kontaktform-support-ticket-st
 require $root . '/includes/support/class-feuer-kontaktform-support-desk-settings.php';
 require $root . '/includes/support/class-feuer-kontaktform-support-access.php';
 require $root . '/includes/support/class-feuer-kontaktform-support-ticket-service.php';
+require $root . '/includes/support/class-feuer-kontaktform-support-blocklist.php';
 require $root . '/includes/support/class-feuer-kontaktform-support-rest.php';
 require $root . '/includes/support/class-feuer-kontaktform-support-mime-message.php';
 require $root . '/includes/support/class-feuer-kontaktform-support-imap-client.php';

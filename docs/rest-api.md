@@ -12,6 +12,7 @@ Namespace: `feuer-kontaktform/v1`. Authentifizierung über das WordPress-Login-C
 | GET | `/tickets/{id}` | Anfrage mit Verlauf, internen Notizen und `allowed_actions` |
 | POST | `/tickets/{id}/workflow` | `action`: `spam`, `unspam`, `trash`, `untrash`, `archive`, `unarchive`, `open`, `in_progress`, `resolve`. Nicht erlaubte Übergänge liefern 409 |
 | POST | `/tickets/{id}/assign` | `user_id` (0 = Zuständigkeit entfernen) |
+| POST | `/tickets/{id}/block` | Absender blockieren oder freigeben: `blocked` = true/false. Beim Blockieren geht die Anfrage in den Spam |
 | POST | `/tickets/{id}/notes` | `body`: interne Notiz |
 | POST | `/tickets/{id}/reply` | `message`: Antwort per E-Mail an den Absender (gesperrt für Spam, Archiv, Papierkorb) |
 | POST | `/tickets/bulk` | `ids` (max. 200) und `action`; Antwort nennt geänderte und übersprungene IDs |

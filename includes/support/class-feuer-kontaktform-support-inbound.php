@@ -243,7 +243,10 @@ final class Feuer_Kontaktform_Support_Inbound
             return $this->import_new_direct_email($mail, $mark_seen, $settings, $message_id, $subject, $sender, $sender_name, $recipients, $mailbox_config);
         }
 
-        if (! $ticket || in_array((string) $ticket['status'], ['spam', 'trash'], true)) {
+        // Antworten blockierter Kontakte bleiben im Spam lesbar, statt verworfen zu werden.
+        $closed = $ticket && ((string) $ticket['status'] === 'trash'
+            || ((string) $ticket['status'] === 'spam' && ! Feuer_Kontaktform_Support_Blocklist::is_blocked($sender)));
+        if (! $ticket || $closed) {
             $this->mark_ignored($mark_seen, 'Anfrage wurde nicht gefunden', $subject, $sender);
             return 'ignored';
         }
@@ -307,6 +310,12 @@ final class Feuer_Kontaktform_Support_Inbound
             ]
         );
         $this->store_attachments($mail, (int) $ticket['id']);
+
+        if (Feuer_Kontaktform_Support_Blocklist::is_blocked($sender)) {
+            $mark_seen();
+            $this->db->log('inbound_mail_from_blocked_contact', 'ticket', (int) $ticket['id'], ['ticket_code' => (string) $ticket['ticket_code']]);
+            return 'processed';
+        }
 
         if ((int) $ticket['department_id'] === 0 && (string) ($ticket['origin'] ?? '') === 'direct_email') {
             // Queue "Allgemein": the default recipient hears about the reply.
@@ -460,6 +469,11 @@ final class Feuer_Kontaktform_Support_Inbound
 
         $this->store_attachments($mail, $ticket_id);
         $mark_seen();
+
+        if (Feuer_Kontaktform_Support_Blocklist::is_blocked($sender)) {
+            $this->db->log('inbound_mail_from_blocked_contact', 'ticket', $ticket_id, ['ticket_code' => $ticket_code]);
+            return 'processed';
+        }
 
         if ($department) {
             return $this->notify_routed_department($ticket_id, $department, $settings, $ticket_code, $sender, $message_id);

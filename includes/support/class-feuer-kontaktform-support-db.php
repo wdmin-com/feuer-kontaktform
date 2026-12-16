@@ -482,6 +482,7 @@ final class Feuer_Kontaktform_Support_DB implements Feuer_Kontaktform_Support_Ti
 
         delete_option(self::OPTION_SETTINGS);
         delete_option(self::OPTION_VERSION);
+        delete_option(Feuer_Kontaktform_Support_Blocklist::OPTION);
         delete_option('feuer_kontaktform_desk_settings');
         delete_option('feuer_kontaktform_notify_channels');
         delete_metadata('user', 0, 'feuer_kontaktform_notify', '', true);
@@ -1208,6 +1209,10 @@ final class Feuer_Kontaktform_Support_DB implements Feuer_Kontaktform_Support_Ti
     {
         global $wpdb;
 
+        if (Feuer_Kontaktform_Support_Blocklist::is_blocked((string) ($data['sender_email'] ?? ''))) {
+            $data['status'] = 'spam';
+        }
+
         $now = current_time('mysql');
         $record = [
             'ticket_code' => sanitize_text_field((string) $data['ticket_code']),
@@ -1320,6 +1325,14 @@ final class Feuer_Kontaktform_Support_DB implements Feuer_Kontaktform_Support_Ti
     public function add_message(int $ticket_id, string $direction, string $from, string $to, string $body, array $raw = []): void
     {
         global $wpdb;
+
+        // Blockierter Absender: erst in den Spam, dann speichern, damit niemand benachrichtigt wird.
+        if ($direction === 'inbound' && Feuer_Kontaktform_Support_Blocklist::is_blocked($from)) {
+            $ticket = $this->get_ticket($ticket_id);
+            if ($ticket && ! in_array((string) $ticket['status'], ['spam', 'trash'], true)) {
+                $this->update_ticket_workflow($ticket_id, 'spam', 0, 'contact_blocked');
+            }
+        }
 
         $wpdb->insert($this->messages_table, [
             'ticket_id' => $ticket_id,

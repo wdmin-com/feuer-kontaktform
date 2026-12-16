@@ -34,7 +34,8 @@ final class Feuer_Kontaktform_Support_Rest
         private Feuer_Kontaktform_Support_Ticket_Store $store,
         private Feuer_Kontaktform_Support_Access $access,
         private Feuer_Kontaktform_Support_Ticket_Service $tickets,
-        private ?Feuer_Kontaktform_Support_Mailer $mailer = null
+        private ?Feuer_Kontaktform_Support_Mailer $mailer = null,
+        private ?Feuer_Kontaktform_Support_Blocklist $blocklist = null
     ) {
     }
 
@@ -93,6 +94,13 @@ final class Feuer_Kontaktform_Support_Rest
             'args' => $id_arg + [
                 'action' => ['type' => 'string', 'enum' => array_keys(Feuer_Kontaktform_Support_Ticket_Service::ACTIONS), 'required' => true],
             ],
+        ]);
+
+        register_rest_route(self::REST_NAMESPACE, '/tickets/(?P<id>\d+)/block', [
+            'methods' => 'POST',
+            'callback' => [$this, 'block_contact'],
+            'permission_callback' => $work,
+            'args' => $id_arg + ['blocked' => ['type' => 'boolean', 'required' => true]],
         ]);
 
         register_rest_route(self::REST_NAMESPACE, '/tickets/(?P<id>\d+)/assign', [
@@ -285,6 +293,32 @@ final class Feuer_Kontaktform_Support_Rest
         return $this->get_ticket($request);
     }
 
+    /**
+     * Blockiert den Absender der Anfrage oder hebt die Blockierung auf.
+     *
+     * @return WP_REST_Response|WP_Error
+     */
+    public function block_contact(WP_REST_Request $request)
+    {
+        $ticket = $this->store->get_ticket((int) $request['id']);
+        if (! $ticket) {
+            return $this->not_found();
+        }
+        if (! $this->blocklist) {
+            return new WP_Error('feuer_block_failed', 'Blockieren ist nicht verfügbar.', ['status' => 500]);
+        }
+        if (! empty($request['blocked'])) {
+            $result = $this->blocklist->block((int) $ticket['id'], get_current_user_id());
+            if (! $result['success']) {
+                return new WP_Error('feuer_block_failed', $result['message'], ['status' => 409]);
+            }
+        } else {
+            $this->blocklist->unblock((string) $ticket['sender_email'], get_current_user_id());
+        }
+
+        return $this->get_ticket($request);
+    }
+
     /** @return WP_REST_Response|WP_Error */
     public function assign_ticket(WP_REST_Request $request)
     {
@@ -428,6 +462,7 @@ final class Feuer_Kontaktform_Support_Rest
             'department' => ['id' => (int) ($ticket['department_id'] ?? 0), 'name' => (string) ($ticket['department_name'] ?? '')],
             'topic' => ['id' => (int) ($ticket['topic_id'] ?? 0), 'title' => (string) ($ticket['topic_title'] ?? '')],
             'sender' => ['name' => (string) ($ticket['sender_name'] ?? ''), 'email' => (string) ($ticket['sender_email'] ?? '')],
+            'blocked' => Feuer_Kontaktform_Support_Blocklist::is_blocked((string) ($ticket['sender_email'] ?? '')),
             'assigned_user' => (int) ($ticket['assigned_user_id'] ?? 0) > 0
                 ? ['id' => (int) $ticket['assigned_user_id'], 'name' => (string) ($ticket['assigned_user_name'] ?? '')]
                 : null,

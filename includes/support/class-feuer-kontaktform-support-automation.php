@@ -209,6 +209,9 @@ final class Feuer_Kontaktform_Support_Automation
         }
         $ticket = $this->store->get_ticket($ticket_id);
         $email = sanitize_email((string) ($ticket['sender_email'] ?? ''));
+        if (Feuer_Kontaktform_Support_Blocklist::is_blocked($email)) {
+            return false;
+        }
         if (! $ticket || $email === '' || ! in_array((string) $ticket['status'], ['open', 'in_progress'], true)) {
             return false;
         }

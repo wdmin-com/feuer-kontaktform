@@ -128,6 +128,7 @@ final class Feuer_Kontaktform_Support_Desk_Page
             'restNamespace' => Feuer_Kontaktform_Support_Rest::REST_NAMESPACE,
             'deskUrl' => admin_url('admin.php?page=' . self::DESK_SLUG),
             'legacyUrl' => admin_url('admin.php?page=feuer-kontaktform-tickets'),
+            'blockedUrl' => admin_url('admin.php?page=' . Feuer_Kontaktform_Support_Blocklist::PAGE_SLUG),
             'settingsUrl' => admin_url('admin.php?page=feuer-kontaktform-settings'),
             'dashboardUrl' => admin_url('admin.php?page=' . self::DASHBOARD_SLUG),
             'automationUrl' => admin_url('admin.php?page=' . self::AUTOMATION_SLUG),

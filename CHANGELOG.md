@@ -2,6 +2,15 @@
 
 
 
+## [3.12.0] - 2026-12-16
+
+### Kontakt blockieren
+- Neuer Knopf „Kontakt blockieren“ im Ticket-Desk (Liste und Anfrage), in der klassischen Liste und auf der Vorschauseite. Die Anfrage geht in den Spam.
+- Neue Nachrichten von dieser E-Mail-Adresse landen direkt im Spam, egal ob per Formular oder E-Mail. Es gibt keine Benachrichtigung, keine Weiterleitung und keine Autoantwort. Der Absender erfährt nichts davon.
+- Die Administratoren erhalten eine E-Mail: Adresse, Anfrage und wer blockiert hat.
+- „Blockierung aufheben“ an der Anfrage oder im neuen Bereich „Blockierte Kontakte“ im Menü Kontaktform. Er zeigt Adresse, Zeitpunkt und wer blockiert hat. Adressen des Teams und der Abteilungen lassen sich nicht blockieren.
+- Neue Datei: `class-feuer-kontaktform-support-blocklist.php`.
+
 ## [3.11.2] - 2026-12-16
 
 ### „Teilen“ leichter zu finden

@@ -56,7 +56,8 @@ final class Feuer_Kontaktform_Support_Share_Page
         private Feuer_Kontaktform_Support_Ticket_Store $store,
         private Feuer_Kontaktform_Support_Access $access,
         private Feuer_Kontaktform_Support_Ticket_Service $tickets,
-        private Feuer_Kontaktform_Support_Rest $rest
+        private Feuer_Kontaktform_Support_Rest $rest,
+        private ?Feuer_Kontaktform_Support_Blocklist $blocklist = null
     ) {
     }
 
@@ -176,6 +177,13 @@ final class Feuer_Kontaktform_Support_Share_Page
         return array_values(array_filter(array_keys(self::BUTTONS), fn (string $action): bool => $this->tickets->can_apply($ticket, $action)));
     }
 
+    public function can_block(array $ticket): bool
+    {
+        return $this->blocklist !== null
+            && $this->access->can(Feuer_Kontaktform_Support_Access::TICKETS_REPLY)
+            && (string) ($ticket['sender_email'] ?? '') !== '';
+    }
+
     public function can_reply(array $ticket): bool
     {
         return $this->access->can(Feuer_Kontaktform_Support_Access::TICKETS_REPLY)
@@ -213,6 +221,18 @@ final class Feuer_Kontaktform_Support_Share_Page
             }
             $this->store->log('ticket_share_link_ended', 'ticket', $ticket_id);
             return ['done' => 'end_share', 'error' => ''];
+        }
+
+        if (in_array($operation, ['block', 'unblock'], true)) {
+            if (! $this->can_block($ticket)) {
+                return ['done' => '', 'error' => 'Diesen Kontakt können Sie nicht blockieren.'];
+            }
+            if ($operation === 'unblock') {
+                $this->blocklist->unblock((string) $ticket['sender_email'], get_current_user_id());
+                return ['done' => 'unblock', 'error' => ''];
+            }
+            $result = $this->blocklist->block($ticket_id, get_current_user_id());
+            return $result['success'] ? ['done' => 'block', 'error' => ''] : ['done' => '', 'error' => $result['message']];
         }
 
         if (! in_array($operation, $this->available_actions($ticket), true)) {
@@ -276,6 +296,10 @@ final class Feuer_Kontaktform_Support_Share_Page
             $notice = self::notice('success', 'Die Antwort wurde gesendet. Die Anfrage wartet jetzt auf Rückmeldung.');
         } elseif ($done === 'end_share') {
             $notice = self::notice('success', 'Der geteilte Link funktioniert nicht mehr.');
+        } elseif ($done === 'block') {
+            $notice = self::notice('success', 'Kontakt blockiert. Neue Nachrichten landen im Spam.');
+        } elseif ($done === 'unblock') {
+            $notice = self::notice('success', 'Die Blockierung wurde aufgehoben.');
         } elseif (isset(self::BUTTONS[$done])) {
             $notice = self::notice('success', self::BUTTONS[$done][2]);
         }
@@ -377,6 +401,11 @@ final class Feuer_Kontaktform_Support_Share_Page
                 . self::icon(self::BUTTONS[$action][1]) . esc_html(self::BUTTONS[$action][0]) . '</button>';
         }
         if ($buttons !== '') {
+            if ($this->can_block($ticket)) {
+                $blocked = Feuer_Kontaktform_Support_Blocklist::is_blocked((string) $ticket['sender_email']);
+                $buttons .= '<button type="submit" name="fk_operation" value="' . ($blocked ? 'unblock' : 'block') . '" class="fk-button' . ($blocked ? '' : ' fk-button--danger') . '">'
+                    . self::icon($blocked ? 'undo' : 'dismiss') . ($blocked ? 'Blockierung aufheben' : 'Kontakt blockieren') . '</button>';
+            }
             if ($this->can_share($ticket)) {
                 $buttons .= '<a class="fk-button" href="#teilen">' . self::icon('share') . 'Teilen</a>';
             }

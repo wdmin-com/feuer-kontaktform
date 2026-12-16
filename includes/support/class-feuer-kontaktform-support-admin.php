@@ -11,6 +11,7 @@ final class Feuer_Kontaktform_Support_Admin
     private const MENU_SLUG = 'feuer-kontaktform';
     private const TICKETS_SLUG = 'feuer-kontaktform-tickets';
     private const DESIGN_SLUG = 'feuer-kontaktform-design';
+    private const BLOCKED_SLUG = Feuer_Kontaktform_Support_Blocklist::PAGE_SLUG;
     private bool $registered = false;
     private bool $tickets_page_rendered = false;
 
@@ -18,7 +19,8 @@ final class Feuer_Kontaktform_Support_Admin
         private Feuer_Kontaktform_Support_DB $db,
         private Feuer_Kontaktform_Support_Mailer $mailer,
         private Feuer_Kontaktform_Support_Inbound $inbound,
-        private Feuer_Kontaktform_Updater $updater
+        private Feuer_Kontaktform_Updater $updater,
+        private Feuer_Kontaktform_Support_Blocklist $blocklist
     ) {
     }
 
@@ -101,6 +103,7 @@ final class Feuer_Kontaktform_Support_Admin
 
         if ($this->user_has_access('tickets_view')) {
             add_submenu_page(self::MENU_SLUG, 'Anfragen', 'Anfragen', 'read', self::TICKETS_SLUG, [$this, 'tickets_page']);
+            add_submenu_page(self::MENU_SLUG, 'Blockierte Kontakte', 'Blockierte Kontakte', 'read', self::BLOCKED_SLUG, [$this, 'blocked_contacts_page']);
         }
 
         if ($this->user_has_access('departments_manage')) {
@@ -337,6 +340,20 @@ final class Feuer_Kontaktform_Support_Admin
                 $this->redirect('feuer-kontaktform-departments', 'topic_deleted');
                 break;
 
+            case 'block_contact':
+                $result = $this->blocklist->block(absint($_POST['ticket_id'] ?? 0), get_current_user_id());
+                $this->redirect(
+                    self::TICKETS_SLUG,
+                    $result['success'] ? 'contact_blocked' : 'contact_block_failed',
+                    $result['success'] ? ['feuer_view' => 'spam'] : ['feuer_view' => 'active', 'feuer-detail' => $result['message']]
+                );
+                break;
+
+            case 'unblock_contact':
+                $ok = $this->blocklist->unblock((string) wp_unslash($_POST['contact_email'] ?? ''), get_current_user_id());
+                $this->redirect(self::BLOCKED_SLUG, $ok ? 'contact_unblocked' : 'contact_unblock_failed');
+                break;
+
             case 'mark_ticket_spam':
             case 'restore_ticket_from_spam':
             case 'trash_ticket':
@@ -540,6 +557,7 @@ final class Feuer_Kontaktform_Support_Admin
             ['permission' => 'settings_manage', 'slug' => 'feuer-kontaktform-settings', 'icon' => 'dashicons-admin-generic', 'title' => 'Einstellungen', 'text' => 'E-Mail, Ticket-Postfach, Datenschutz und Spam-Schutz.'],
             ['permission' => 'settings_manage', 'slug' => 'feuer-kontaktform-telegram', 'icon' => 'dashicons-format-chat', 'title' => 'Telegram', 'text' => 'Bot, Empfänger, Routing und Benachrichtigungen.'],
             ['permission' => 'tickets_view', 'slug' => self::TICKETS_SLUG, 'icon' => 'dashicons-list-view', 'title' => 'Anfragen (klassisch)', 'text' => 'Die bisherige Liste mit Filtern und Massenaktionen.'],
+            ['permission' => 'tickets_view', 'slug' => self::BLOCKED_SLUG, 'icon' => 'dashicons-dismiss', 'title' => 'Blockierte Kontakte', 'text' => 'Adressen, deren Nachrichten direkt im Spam landen.'],
             ['permission' => 'logs_view', 'slug' => 'feuer-kontaktform-logs', 'icon' => 'dashicons-clipboard', 'title' => 'Protokolle', 'text' => 'Versand, Zugriffe, Fehler und Sicherheitsereignisse.'],
         ];
         $open = $this->user_has_access('tickets_view') ? $this->db->count_tickets_by_view('active') : 0;
@@ -662,6 +680,9 @@ final class Feuer_Kontaktform_Support_Admin
                 </form>
                 <?php if ($can_reply && $tickets !== []) : ?>
                     <form method="post" id="feuer-ticket-bulk-form" class="feuer-ticket-bulk-form"><?php wp_nonce_field('feuer_support_admin'); ?><input type="hidden" name="feuer_support_action" value="bulk_ticket_action"><span class="feuer-ticket-bulk-label" id="feuer-ticket-bulk-label">Ausgewählte Anfragen</span><span class="feuer-ticket-bulk-actions" role="group" aria-labelledby="feuer-ticket-bulk-label"><?php if ($view === 'active') : ?><button class="button" name="bulk_action" value="spam">Spam</button><button class="button" name="bulk_action" value="archive">Archivieren</button><?php else : ?><button class="button" name="bulk_action" value="restore">Wiederherstellen</button><?php endif; ?><?php if ($view !== 'trash') : ?><button class="button feuer-button-subtle" name="bulk_action" value="trash">Papierkorb</button><?php endif; ?></span><span class="description">Maximal 200 Anfragen pro Vorgang.</span></form>
+                <?php endif; ?>
+                <?php if ($view === 'spam') : ?>
+                    <p class="description">Nachrichten von blockierten Kontakten landen direkt hier. <a href="<?php echo esc_url(admin_url('admin.php?page=' . self::BLOCKED_SLUG)); ?>">Blockierte Kontakte (<?php echo esc_html((string) count(Feuer_Kontaktform_Support_Blocklist::all())); ?>)</a></p>
                 <?php endif; ?>
                 <div class="feuer-ticket-list">
                     <?php if ($tickets === []) : ?>
@@ -825,6 +846,9 @@ final class Feuer_Kontaktform_Support_Admin
                                     <form method="post"><?php wp_nonce_field('feuer_support_admin'); ?><input type="hidden" name="feuer_support_action" value="restore_ticket_from_spam"><input type="hidden" name="ticket_id" value="<?php echo esc_attr((string) $ticket['id']); ?>"><button class="button">Kein Spam</button></form>
                                 <?php endif; ?>
                                 <?php if ($view === 'archived') : ?><form method="post"><?php wp_nonce_field('feuer_support_admin'); ?><input type="hidden" name="feuer_support_action" value="restore_ticket_from_archive"><input type="hidden" name="ticket_id" value="<?php echo esc_attr((string) $ticket['id']); ?>"><button class="button">Wiederherstellen</button></form><?php endif; ?>
+                                <?php if ((string) $ticket['sender_email'] !== '' && $view !== 'trash') : $contact_blocked = Feuer_Kontaktform_Support_Blocklist::is_blocked((string) $ticket['sender_email']); ?>
+                                    <form method="post"><?php wp_nonce_field('feuer_support_admin'); ?><input type="hidden" name="feuer_support_action" value="<?php echo $contact_blocked ? 'unblock_contact' : 'block_contact'; ?>"><input type="hidden" name="ticket_id" value="<?php echo esc_attr((string) $ticket['id']); ?>"><input type="hidden" name="contact_email" value="<?php echo esc_attr((string) $ticket['sender_email']); ?>"><button class="button<?php echo $contact_blocked ? '' : ' feuer-button-subtle'; ?>" title="<?php echo $contact_blocked ? 'Neue Nachrichten kommen wieder normal an' : 'Neue Nachrichten dieser Adresse landen im Spam'; ?>"><?php echo $contact_blocked ? 'Blockierung aufheben' : 'Kontakt blockieren'; ?></button></form>
+                                <?php endif; ?>
                                 <?php if ($view === 'trash') : ?>
                                     <form method="post"><?php wp_nonce_field('feuer_support_admin'); ?><input type="hidden" name="feuer_support_action" value="restore_ticket"><input type="hidden" name="ticket_id" value="<?php echo esc_attr((string) $ticket['id']); ?>"><button class="button">Wiederherstellen</button></form>
                                     <?php if ($this->user_has_admin_access()) : ?>
@@ -1419,6 +1443,55 @@ final class Feuer_Kontaktform_Support_Admin
         require __DIR__ . '/views/telegram.php';
     }
 
+    /** Liste der blockierten Absender mit „Blockierung aufheben“. */
+    public function blocked_contacts_page(): void
+    {
+        $this->ensure_access('tickets_view');
+        $contacts = array_reverse(Feuer_Kontaktform_Support_Blocklist::all(), true);
+        $can_reply = $this->user_has_access('tickets_reply');
+        ?>
+        <div class="wrap feuer-support-admin">
+            <header class="feuer-page-heading">
+                <div><p class="feuer-eyebrow">Kontaktform / Posteingang</p><h1>Blockierte Kontakte</h1><p>Neue Nachrichten von diesen Adressen landen direkt im Spam, ohne Benachrichtigung und ohne Autoantwort.</p></div>
+                <span class="feuer-status-badge"><?php echo esc_html((string) count($contacts)); ?> blockiert</span>
+            </header>
+            <?php $this->notice(); ?>
+            <div class="feuer-admin-card">
+                <div class="feuer-section-head">
+                    <h2>Adressen</h2>
+                    <p class="description">Einen Kontakt blockieren Sie in der Anfrage mit „Kontakt blockieren“.</p>
+                </div>
+                <div class="feuer-section-body">
+                    <?php if ($contacts === []) : ?>
+                        <p class="feuer-empty-state" data-fk-empty="done">Keine blockierten Kontakte.</p>
+                    <?php else : ?>
+                        <div class="feuer-table-scroll" role="region" tabindex="0" aria-label="Blockierte Kontakte">
+                            <table class="widefat striped">
+                                <thead><tr><th scope="col">E-Mail-Adresse</th><th scope="col">Blockiert am</th><th scope="col">Blockiert von</th><th scope="col">Aktionen</th></tr></thead>
+                                <tbody>
+                                    <?php foreach ($contacts as $email => $info) : ?>
+                                        <?php $date = date_create_immutable((string) ($info['at'] ?? ''), wp_timezone()); ?>
+                                        <?php $user = (int) ($info['by'] ?? 0) > 0 ? get_userdata((int) $info['by']) : false; ?>
+                                        <tr>
+                                            <td><strong><?php echo esc_html((string) $email); ?></strong></td>
+                                            <td><?php echo esc_html($date ? $date->format('d.m.Y, H:i') . ' Uhr' : '–'); ?></td>
+                                            <td><?php echo esc_html($user ? (string) $user->display_name : '–'); ?></td>
+                                            <td><div class="feuer-blocked-actions">
+                                                <a class="button" href="<?php echo esc_url(add_query_arg(['page' => self::TICKETS_SLUG, 'feuer_view' => 'spam', 'feuer_search' => rawurlencode((string) $email)], admin_url('admin.php'))); ?>">Nachrichten im Spam</a>
+                                                <?php if ($can_reply) : ?><form method="post"><?php wp_nonce_field('feuer_support_admin'); ?><input type="hidden" name="feuer_support_action" value="unblock_contact"><input type="hidden" name="contact_email" value="<?php echo esc_attr((string) $email); ?>"><button class="button" aria-label="Blockierung aufheben: <?php echo esc_attr((string) $email); ?>">Blockierung aufheben</button></form><?php endif; ?>
+                                            </div></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+        <?php
+    }
+
     public function logs_page(): void
     {
         $this->ensure_access('logs_view');
@@ -1554,6 +1627,10 @@ final class Feuer_Kontaktform_Support_Admin
             'ticket_delivery_confirmed' => 'Empfang durch die Abteilung bestätigt',
             'ticket_auto_reply_failed' => 'Autoantwort konnte nicht gesendet werden',
             'ticket_replied' => 'Antwort gesendet',
+            'contact_blocked' => 'Kontakt blockiert',
+            'contact_unblocked' => 'Blockierung aufgehoben',
+            'contact_blocked_notification_failed' => 'Hinweis zur Blockierung konnte nicht gesendet werden',
+            'inbound_mail_from_blocked_contact' => 'Nachricht eines blockierten Kontakts in den Spam gelegt',
             'ticket_share_link_created' => 'Vorschau-Link erstellt',
             'ticket_share_link_ended' => 'Geteilter Link beendet',
             'ticket_reply_failed' => 'Antwort konnte nicht gesendet werden',
@@ -1720,6 +1797,8 @@ final class Feuer_Kontaktform_Support_Admin
             'start_ticket_work',
             'resend_department_notification',
             'revoke_department_access',
+            'block_contact',
+            'unblock_contact',
             'mark_ticket_spam',
             'restore_ticket_from_spam',
             'trash_ticket',
@@ -2611,6 +2690,10 @@ final class Feuer_Kontaktform_Support_Admin
             'topic_deleted' => 'Thema wurde deaktiviert.',
             'ticket_reply_sent' => 'Antwort wurde gesendet.',
             'ticket_reply_failed' => 'Antwort konnte nicht gesendet werden.',
+            'contact_blocked' => 'Kontakt blockiert. Neue Nachrichten landen im Spam.',
+            'contact_block_failed' => 'Der Kontakt konnte nicht blockiert werden.',
+            'contact_unblocked' => 'Die Blockierung wurde aufgehoben.',
+            'contact_unblock_failed' => 'Die Blockierung konnte nicht aufgehoben werden.',
             'mark_ticket_spam_done' => 'Anfrage wurde als Spam markiert.',
             'restore_ticket_from_spam_done' => 'Anfrage wurde aus Spam wiederhergestellt.',
             'archive_ticket_done' => 'Anfrage wurde archiviert.',

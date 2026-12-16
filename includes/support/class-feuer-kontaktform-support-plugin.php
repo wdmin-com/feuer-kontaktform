@@ -31,18 +31,20 @@ final class Feuer_Kontaktform_Support_Plugin
         $this->updater = new Feuer_Kontaktform_Updater();
         $this->inbound = new Feuer_Kontaktform_Support_Inbound($this->db, $this->mailer);
         $this->telegram = new Feuer_Kontaktform_Support_Telegram($this->db, $this->mailer);
-        $this->admin = new Feuer_Kontaktform_Support_Admin($this->db, $this->mailer, $this->inbound, $this->updater);
         $this->frontend = new Feuer_Kontaktform_Support_Frontend($this->db, $this->mailer);
         $this->tickets = new Feuer_Kontaktform_Support_Ticket_Service($this->db);
         $access = new Feuer_Kontaktform_Support_Access($this->db);
+        $blocklist = new Feuer_Kontaktform_Support_Blocklist($this->db, $this->tickets, fn (string $email): bool => $this->is_internal_address($email, $access));
+        $this->admin = new Feuer_Kontaktform_Support_Admin($this->db, $this->mailer, $this->inbound, $this->updater, $blocklist);
         $this->desk_page = new Feuer_Kontaktform_Support_Desk_Page($access, $this->db);
         $this->rest = new Feuer_Kontaktform_Support_Rest(
             $this->db,
             $access,
             $this->tickets,
-            $this->mailer
+            $this->mailer,
+            $blocklist
         );
-        $this->share_page = new Feuer_Kontaktform_Support_Share_Page($this->db, $access, $this->tickets, $this->rest);
+        $this->share_page = new Feuer_Kontaktform_Support_Share_Page($this->db, $access, $this->tickets, $this->rest, $blocklist);
         $send_plain = fn (string $to, string $subject, string $body): bool => ! empty($this->mailer->send_plain($to, $subject, $body)['success']);
         $this->automation = new Feuer_Kontaktform_Support_Automation($this->db, $this->tickets, $send_plain);
         $this->notifications = new Feuer_Kontaktform_Support_Notifications($this->db, $access, $this->telegram, $send_plain, $this->share_page);
@@ -108,6 +110,7 @@ final class Feuer_Kontaktform_Support_Plugin
         $this->rest_routing->register();
         $this->share_page->register();
         add_action(Feuer_Kontaktform_Support_Routing::UNROUTED_ACTION, [$this, 'notify_unrouted']);
+        add_action(Feuer_Kontaktform_Support_Blocklist::BLOCKED_ACTION, [$this, 'notify_contact_blocked'], 10, 2);
     }
 
     /** Sends a ticket that was moved to a department, with the protected link. */
@@ -129,14 +132,7 @@ final class Feuer_Kontaktform_Support_Plugin
             return;
         }
         $settings = $this->db->get_settings();
-        $emails = Feuer_Kontaktform_Support_Routing::admin_recipients(
-            $settings,
-            static function (int $user_id): string {
-                $user = get_user_by('id', $user_id);
-                return $user ? (string) $user->user_email : '';
-            },
-            (string) get_option('admin_email')
-        );
+        $emails = $this->admin_emails($settings);
         $site_name = sanitize_text_field((string) (($settings['site_name'] ?? '') ?: get_bloginfo('name')));
         $notice = Feuer_Kontaktform_Support_Routing::unrouted_notice($ticket, $site_name, Feuer_Kontaktform_Support_Notifications::desk_url($ticket_id), $emails === [] ? '' : Feuer_Kontaktform_Support_Share_Page::mail_hint($this->share_page->create_url($ticket_id)));
         foreach ($emails as $email) {
@@ -145,6 +141,57 @@ final class Feuer_Kontaktform_Support_Plugin
                 $this->db->log('ticket_unrouted_notification_failed', 'ticket', $ticket_id, ['message' => (string) ($result['message'] ?? '')]);
             }
         }
+    }
+
+    /** @return string[] Empfänger für Hinweise an die Administratoren. */
+    private function admin_emails(array $settings): array
+    {
+        return Feuer_Kontaktform_Support_Routing::admin_recipients(
+            $settings,
+            static function (int $user_id): string {
+                $user = get_user_by('id', $user_id);
+                return $user ? (string) $user->user_email : '';
+            },
+            (string) get_option('admin_email')
+        );
+    }
+
+    /** Bestätigt den Administratoren per E-Mail, dass ein Kontakt blockiert wurde. */
+    public function notify_contact_blocked(int $ticket_id, int $actor_id): void
+    {
+        $ticket = $this->db->get_ticket($ticket_id);
+        if (! $ticket) {
+            return;
+        }
+        $settings = $this->db->get_settings();
+        $actor = $actor_id > 0 ? get_userdata($actor_id) : false;
+        $site_name = sanitize_text_field((string) (($settings['site_name'] ?? '') ?: get_bloginfo('name')));
+        $notice = Feuer_Kontaktform_Support_Blocklist::notice($ticket, $site_name, $actor ? (string) $actor->display_name : '', Feuer_Kontaktform_Support_Notifications::desk_url($ticket_id));
+        foreach ($this->admin_emails($settings) as $email) {
+            $result = $this->mailer->send_plain($email, $notice['subject'], $notice['body']);
+            if (empty($result['success'])) {
+                $this->db->log('contact_blocked_notification_failed', 'ticket', $ticket_id, ['message' => (string) ($result['message'] ?? '')]);
+            }
+        }
+    }
+
+    /** Adressen des Teams, der Abteilungen und der Website lassen sich nicht blockieren. */
+    private function is_internal_address(string $email, Feuer_Kontaktform_Support_Access $access): bool
+    {
+        $settings = $this->db->get_settings();
+        $own = [(string) ($settings['from_email'] ?? ''), (string) get_option('admin_email')];
+        foreach ($this->db->normalize_ticket_mailboxes($settings) as $mailbox) {
+            $own[] = (string) ($mailbox['email'] ?? '');
+        }
+        foreach ($this->db->get_departments() as $department) {
+            $own[] = (string) ($department['email'] ?? '');
+        }
+        if (in_array($email, array_map('strtolower', $own), true)) {
+            return true;
+        }
+        $user = get_user_by('email', $email);
+
+        return $user && array_intersect((array) $user->roles, $access->team_roles()) !== [];
     }
 
     /** A new customer message reopens tickets that were waiting, solved or archived. */
@@ -848,8 +895,9 @@ final class Feuer_Kontaktform_Support_Plugin
         }
 
         $count = $this->db->erase_personal_data($email_address);
+        $unblocked = Feuer_Kontaktform_Support_Blocklist::forget($email_address);
         return [
-            'items_removed' => $count > 0,
+            'items_removed' => $count > 0 || $unblocked,
             'items_retained' => false,
             'messages' => $count > 0 ? ['Kontaktform Anfragen wurden anonymisiert.'] : [],
             'done' => true,
