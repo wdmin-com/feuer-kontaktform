@@ -2,6 +2,12 @@
 
 
 
+## [3.12.1] - 2026-12-16
+
+### Ticket-Desk: ruhigere Liste
+- Die Aktionen jeder Zeile liegen in einem Menü mit drei Punkten. Der Knopf erscheint beim Überfahren der Zeile, auf Touch-Geräten ist er immer sichtbar.
+- Auf dem Handy zeigt auch die geöffnete Anfrage nur „Antworten“ und das Menü.
+
 ## [3.12.0] - 2026-12-16
 
 ### Kontakt blockieren

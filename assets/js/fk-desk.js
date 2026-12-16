@@ -121,6 +121,67 @@
     }, h(Icon, { name: ACTION_ICONS[action] }), label);
   }
 
+  /** Drei-Punkte-Knopf; die Aktionen liegen in einem Menü darunter. */
+  function MoreMenu(props) {
+    var openState = useState(false);
+    var open = openState[0];
+    var setOpen = openState[1];
+    var button = useRef(null);
+    var menu = useRef(null);
+
+    useLayoutEffect(function () {
+      var panel = menu.current;
+      if (!open || !panel || !button.current) { return undefined; }
+      // Oberste Ebene: Die scrollende Liste schneidet das Menü nicht ab.
+      if (panel.showPopover) { panel.showPopover(); }
+      var rect = button.current.getBoundingClientRect();
+      var below = rect.bottom + 4;
+      var top = below + panel.offsetHeight > window.innerHeight - 8 ? rect.top - 4 - panel.offsetHeight : below;
+      panel.style.top = Math.max(8, top) + 'px';
+      panel.style.left = Math.max(8, Math.min(rect.right, window.innerWidth - 8) - panel.offsetWidth) + 'px';
+      var first = panel.querySelector('button:not(:disabled), a');
+      if (first) { first.focus({ preventScroll: true }); }
+
+      function close() { setOpen(false); }
+      function outside(e) { if (!panel.contains(e.target) && !button.current.contains(e.target)) { close(); } }
+      document.addEventListener('pointerdown', outside, true);
+      window.addEventListener('scroll', close, true);
+      window.addEventListener('resize', close);
+      return function () {
+        document.removeEventListener('pointerdown', outside, true);
+        window.removeEventListener('scroll', close, true);
+        window.removeEventListener('resize', close);
+      };
+    }, [open]);
+
+    function onKeyDown(e) {
+      if (!open) { return; }
+      // Tastenkürzel des Ticket-Desks gelten nicht, solange das Menü offen ist.
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setOpen(false);
+        button.current.focus();
+      } else if (e.key === 'Tab') {
+        setOpen(false);
+        button.current.focus();
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        var items = Array.prototype.slice.call(menu.current.querySelectorAll('button:not(:disabled), a'));
+        var next = items.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1);
+        if (items.length) { items[(next + items.length) % items.length].focus(); }
+      }
+    }
+
+    return h('div', { className: 'fk-more' + (open ? ' is-open' : '') + (props.className ? ' ' + props.className : ''), onClick: function (e) { e.stopPropagation(); }, onKeyDown: onKeyDown },
+      h('button', {
+        type: 'button', ref: button, className: 'fk-button fk-button--ghost fk-button--icon fk-more__button', title: 'Aktionen',
+        'aria-label': 'Aktionen für Anfrage ' + props.code, 'aria-expanded': open ? 'true' : 'false',
+        onClick: function () { setOpen(!open); }
+      }, h(Icon, { name: 'ellipsis' })),
+      open ? h('div', { ref: menu, popover: 'manual', className: 'fk-more__menu', role: 'group', 'aria-label': 'Aktionen für Anfrage ' + props.code, onClickCapture: function () { setOpen(false); } }, props.children) : null);
+  }
+
   function StatusBadge(props) {
     return h('span', { className: 'fk-badge fk-badge--dot fk-status--' + props.status }, props.label);
   }
@@ -160,17 +221,18 @@
           t.awaiting_reply && t.first_response_at ? h('span', { className: 'fk-badge fk-badge--info' }, 'Neue Nachricht') : null,
           t.overdue ? h('span', { className: 'fk-badge fk-badge--danger' }, 'Überfällig') : null,
           t.assigned_user ? h(ui.Avatar, { name: t.assigned_user.name }) : null)),
-      h('span', { className: 'fk-ticket-row__time', title: ui.formatDate(t.updated_at) }, ui.shortTime(t.updated_at)),
-      canReply ? h('div', { className: 'fk-desk-row__actions', role: 'group', 'aria-label': 'Schnellaktionen für Anfrage ' + t.code },
+      h('div', { className: 'fk-desk-row__side' },
+        h('span', { className: 'fk-ticket-row__time', title: ui.formatDate(t.updated_at) }, ui.shortTime(t.updated_at)),
+        canReply ? h(MoreMenu, { code: t.code },
         HOLD[t.status] ? null : h('button', {
-          type: 'button', className: 'fk-button fk-button--sm', title: 'Antworten', 'aria-label': 'Antworten: Anfrage ' + t.code,
+          type: 'button', className: 'fk-button', 'aria-label': 'Antworten: Anfrage ' + t.code,
           onClick: function (e) { e.stopPropagation(); props.onReply(t.id); }
         }, h(Icon, { name: 'email' }), 'Antworten'),
         quickActions(t.status).map(function (action) {
-          return h(ActionButton, { key: action, action: action, short: true, code: t.code, className: 'fk-button--sm', disabled: props.busy, onAction: function (a) { props.onAction(t.id, a, t.status); } });
+          return h(ActionButton, { key: action, action: action, short: true, code: t.code, disabled: props.busy, onAction: function (a) { props.onAction(t.id, a, t.status); } });
         }),
-        shareLink(t, 'fk-button fk-button--sm'),
-        h(BlockButton, { ticket: t, className: 'fk-button--sm', disabled: props.busy, onBlock: props.onBlock })) : null);
+        shareLink(t, 'fk-button'),
+        h(BlockButton, { ticket: t, disabled: props.busy, onBlock: props.onBlock })) : null));
   }
 
   function SkeletonRows() {
@@ -439,6 +501,16 @@
     var fields = t.fields || {};
     var fieldKeys = Object.keys(fields).filter(function (k) { return fields[k] !== '' && fields[k] !== null && k !== 'nachricht'; });
 
+    function actionButtons() {
+      return [
+        workflow.concat(quick).map(function (action) {
+          return h(ActionButton, { key: action, action: action, short: true, disabled: props.busy, onAction: props.onAction });
+        }),
+        h(el.Fragment, { key: 'share' }, shareLink(t, 'fk-button')),
+        h(BlockButton, { key: 'block', ticket: t, disabled: props.busy, onBlock: props.onBlock })
+      ];
+    }
+
     return h('article', { className: 'fk-desk-detail', 'aria-labelledby': 'fk-detail-title' },
       h('header', { className: 'fk-desk-detail__head' },
         h('button', { type: 'button', className: 'fk-button fk-button--ghost fk-desk-back', onClick: props.onClose }, h(Icon, { name: 'arrow-left-alt2' }), 'Zur Liste'),
@@ -451,11 +523,9 @@
           (t.sender.name || '') + (t.sender.email ? ' <' + t.sender.email + '>' : '') + (t.sender_phone ? ' · ' + t.sender_phone : '') + ' · eingegangen ' + ui.formatDate(t.created_at)),
         canReply ? h('div', { className: 'fk-row fk-desk-actions' },
           HOLD[t.status] ? null : h('button', { type: 'button', className: 'fk-button fk-button--primary', onClick: function () { props.onReply(t.id); } }, h(Icon, { name: 'email' }), 'Antworten'),
-          workflow.concat(quick).map(function (action) {
-            return h(ActionButton, { key: action, action: action, short: true, disabled: props.busy, onAction: props.onAction });
-          }),
-          shareLink(t, 'fk-button'),
-          h(BlockButton, { ticket: t, disabled: props.busy, onBlock: props.onBlock })) : null),
+          // Breite Ansicht: Knöpfe nebeneinander. Schmale Ansicht: alles im Menü.
+          h('div', { className: 'fk-desk-actions__wide' }, actionButtons()),
+          h(MoreMenu, { code: t.code, className: 'fk-desk-actions__narrow' }, actionButtons())) : null),
 
       h('dl', { className: 'fk-desk-props' },
         h('div', null, h('dt', null, 'Priorität'), h('dd', null,

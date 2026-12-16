@@ -79,10 +79,35 @@
 .fk-desk-row .fk-ticket-row__meta { grid-column: auto; }
 .fk-desk-row .fk-ticket-row__subject .fk-priority { margin-right: 4px; vertical-align: middle; }
 .fk-desk-row .fk-avatar { width: 20px; height: 20px; font-size: 9px; }
-/* Vorschau der Nachricht (zwei Zeilen) und Schnellaktionen */
+/* Vorschau der Nachricht (zwei Zeilen) und Drei-Punkte-Menü */
 .fk-desk-row__preview { display: -webkit-box; overflow: hidden; color: var(--fk-color-text-muted); font-size: var(--fk-text-xs); overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-.fk-desk-row__actions { display: flex; flex-wrap: wrap; grid-column: 2 / -1; gap: var(--fk-space-1); margin-top: var(--fk-space-1); }
-.fk-desk-row__actions .fk-button { gap: var(--fk-space-1); }
+.fk-desk-row__side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--fk-space-1); }
+.fk-more__button .dashicons { transform: rotate(90deg); }
+.fk-desk-row .fk-more { margin-right: -8px; }
+/* Mit Maus erst beim Überfahren der Zeile; Tastatur und Touch sehen den Knopf immer. */
+@media (hover: hover) and (min-width: 783px) {
+  .fk-desk-row .fk-more__button { opacity: 0; transition: opacity var(--fk-duration-fast) var(--fk-ease); }
+  .fk-desk-row:hover .fk-more__button, .fk-desk-row .fk-more__button:focus-visible, .fk-more.is-open .fk-more__button { opacity: 1; }
+}
+.fk-more__menu {
+  position: fixed;
+  inset: auto;
+  z-index: 100000;
+  min-width: 200px;
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: var(--fk-space-1);
+  border: 1px solid var(--fk-color-border);
+  border-radius: var(--fk-radius-lg);
+  background: var(--fk-color-surface);
+  box-shadow: var(--fk-shadow-lg);
+}
+.fk-more__menu .fk-button { display: flex; justify-content: flex-start; width: 100%; min-height: 36px; border-color: transparent; background: transparent; }
+.fk-more__menu .fk-button:not(.fk-button--danger) { color: var(--fk-color-text); }
+.fk-more__menu .fk-button:hover, .fk-more__menu .fk-button:focus-visible { background: var(--fk-color-neutral-soft); }
+.fk-more__menu .fk-button--danger:hover, .fk-more__menu .fk-button--danger:focus-visible { background: var(--fk-color-danger-soft); }
+.fk-desk-actions__wide { display: contents; }
+.fk-desk-actions__narrow { display: none; }
 .fk-desk-row__who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fk-desk-row .fk-ticket-row__subject .fk-priority { gap: 0; }
 .fk-desk-skeleton { display: flex; flex-direction: column; gap: 8px; padding: var(--fk-space-4); border-bottom: 1px solid var(--fk-color-border); }
@@ -164,6 +189,12 @@
   .fk-desk-nav__divider, .fk-desk-nav__foot { display: none; }
   .fk-desk.has-detail .fk-desk-nav { display: none; }
   .fk-desk-detail { padding: var(--fk-space-4); }
+  .fk-desk-actions__wide { display: none; }
+  .fk-desk-actions__narrow { display: block; }
+  .fk-more__button { width: 44px; min-height: 44px; }
+  .fk-desk-actions > .fk-button { min-height: 44px; }
+  .fk-desk-actions .fk-more__button { border-color: var(--fk-color-border-input); }
+  .fk-more__menu .fk-button { min-height: 44px; }
   .fk-desk-list { overflow: visible; }
   .fk-desk-filters { flex-wrap: wrap; }
   .fk-message__head .fk-desk-push { flex-basis: 100%; margin-left: 0; font-size: var(--fk-text-xs); }
