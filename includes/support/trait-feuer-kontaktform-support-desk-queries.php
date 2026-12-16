@@ -73,6 +73,8 @@ trait Feuer_Kontaktform_Support_Desk_Queries
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
             ticket_id bigint(20) unsigned NOT NULL,
             token_hash varchar(64) NOT NULL,
+            kind varchar(10) NOT NULL DEFAULT 'mail',
+            created_by bigint(20) unsigned NOT NULL DEFAULT 0,
             expires_at datetime NOT NULL,
             created_at datetime NOT NULL,
             PRIMARY KEY  (id),
@@ -206,20 +208,44 @@ trait Feuer_Kontaktform_Support_Desk_Queries
         return is_array($row) ? $row : null;
     }
 
-    /** Speichert einen Vorschau-Link (nur den Hash) und räumt abgelaufene Links auf. Zeiten in UTC. */
-    public function add_share_link(int $ticket_id, string $token_hash, string $expires_at_utc): bool
+    /**
+     * Speichert einen Vorschau-Link (nur den Hash). Zeiten in UTC. Abgelaufene
+     * Links bleiben 90 Tage, weil sie angemeldet weiter zur Anfrage führen.
+     */
+    public function add_share_link(int $ticket_id, string $token_hash, string $expires_at_utc, string $kind = 'mail', int $user_id = 0): bool
     {
         global $wpdb;
 
         $now = gmdate('Y-m-d H:i:s');
-        $wpdb->query($wpdb->prepare("DELETE FROM {$this->desk_table('share_links')} WHERE expires_at <= %s", $now));
+        $wpdb->query($wpdb->prepare("DELETE FROM {$this->desk_table('share_links')} WHERE expires_at <= %s", gmdate('Y-m-d H:i:s', time() - 90 * DAY_IN_SECONDS)));
 
         return (bool) $wpdb->insert($this->desk_table('share_links'), [
             'ticket_id' => $ticket_id,
             'token_hash' => $token_hash,
+            'kind' => $kind,
+            'created_by' => $user_id,
             'expires_at' => $expires_at_utc,
             'created_at' => $now,
-        ], ['%d', '%s', '%s', '%s']);
+        ], ['%d', '%s', '%s', '%d', '%s', '%s']);
+    }
+
+    /** Geteilte Links, die noch ohne Anmeldung funktionieren; Links aus E-Mails zählen nicht dazu. */
+    public function get_open_share_links(int $ticket_id, string $now_utc): array
+    {
+        global $wpdb;
+
+        return (array) $wpdb->get_results($wpdb->prepare(
+            "SELECT id, created_by, expires_at FROM {$this->desk_table('share_links')} WHERE ticket_id = %d AND kind = 'share' AND expires_at > %s ORDER BY expires_at",
+            $ticket_id,
+            $now_utc
+        ), ARRAY_A);
+    }
+
+    public function delete_share_link(int $ticket_id, int $link_id): bool
+    {
+        global $wpdb;
+
+        return (bool) $wpdb->delete($this->desk_table('share_links'), ['id' => $link_id, 'ticket_id' => $ticket_id, 'kind' => 'share'], ['%d', '%d', '%s']);
     }
 
     public function find_share_link(string $token_hash): ?array

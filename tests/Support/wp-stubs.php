@@ -317,3 +317,8 @@ function wp_login_url(string $redirect = ''): string
 {
     return 'https://example.org/wp-login.php?redirect_to=' . rawurlencode($redirect);
 }
+
+function get_userdata(int $user_id)
+{
+    return (object) ['ID' => $user_id, 'display_name' => 'Benutzer ' . $user_id];
+}

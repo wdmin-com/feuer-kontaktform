@@ -64,7 +64,12 @@ interface Feuer_Kontaktform_Support_Ticket_Store
     public function get_attachment(int $attachment_id): ?array;
 
     /** Speichert einen Vorschau-Link; übergeben wird nur der Hash des Schlüssels, Ablauf in UTC. */
-    public function add_share_link(int $ticket_id, string $token_hash, string $expires_at_utc): bool;
+    public function add_share_link(int $ticket_id, string $token_hash, string $expires_at_utc, string $kind = 'mail', int $user_id = 0): bool;
+
+    /** @return array<int,array{id:int|string,created_by:int|string,expires_at:string}> */
+    public function get_open_share_links(int $ticket_id, string $now_utc): array;
+
+    public function delete_share_link(int $ticket_id, int $link_id): bool;
 
     /** @return array{ticket_id:int|string,expires_at:string}|null */
     public function find_share_link(string $token_hash): ?array;

@@ -96,7 +96,7 @@ function Should-Exclude {
     }
 
     if ($relative.StartsWith('assets/js/', [System.StringComparison]::OrdinalIgnoreCase) -and
-        $File.Name -notin @('support-admin.js', 'support-frontend.js', 'fk-ui.js', 'fk-desk.js', 'fk-notify.js', 'fk-dashboard.js', 'fk-automation.js', 'fk-push-sw.js', 'fk-motion.js', 'fk-mail.js', 'fk-simple.js', 'fk-captcha.js')) {
+        $File.Name -notin @('support-admin.js', 'support-frontend.js', 'fk-ui.js', 'fk-desk.js', 'fk-notify.js', 'fk-dashboard.js', 'fk-automation.js', 'fk-push-sw.js', 'fk-motion.js', 'fk-mail.js', 'fk-simple.js', 'fk-captcha.js', 'fk-share.js')) {
         return $true
     }
 

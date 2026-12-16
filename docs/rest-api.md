@@ -29,7 +29,7 @@ Antworten enthalten keine IP-Adressen, User-Agents oder Zugriffstoken.
 | POST | `/me/notifications/test` | `tickets_view` | Testnachricht an sich selbst auf allen eingerichteten Wegen |
 | POST, DELETE | `/me/push-subscriptions` | `tickets_view` | Browser für Web-Push an- oder abmelden (höchstens 10 je Person) |
 
-`GET /tickets/{id}` enthält zusätzlich `status_url`, wenn die Statusseite eingeschaltet ist.
+`GET /tickets/{id}` enthält zusätzlich `status_url`, wenn die Statusseite eingeschaltet ist. `share_url` führt angemeldet zur Seite, auf der das Team Links zum Teilen erstellt.
 
 ## Abteilungen und Warteschlange „Allgemein“
 

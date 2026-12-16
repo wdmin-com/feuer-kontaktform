@@ -212,13 +212,25 @@ final class Feuer_Test_In_Memory_Store implements Feuer_Kontaktform_Support_Tick
         return null;
     }
 
-    /** @var array<string,array{ticket_id:int,expires_at:string}> */
+    /** @var array<string,array{id:int,ticket_id:int,kind:string,created_by:int,expires_at:string}> */
     public array $share_links = [];
 
-    public function add_share_link(int $ticket_id, string $token_hash, string $expires_at_utc): bool
+    public function add_share_link(int $ticket_id, string $token_hash, string $expires_at_utc, string $kind = 'mail', int $user_id = 0): bool
     {
-        $this->share_links[$token_hash] = ['ticket_id' => $ticket_id, 'expires_at' => $expires_at_utc];
+        $this->share_links[$token_hash] = ['id' => count($this->share_links) + 1, 'ticket_id' => $ticket_id, 'kind' => $kind, 'created_by' => $user_id, 'expires_at' => $expires_at_utc];
         return true;
+    }
+
+    public function get_open_share_links(int $ticket_id, string $now_utc): array
+    {
+        return array_values(array_filter($this->share_links, static fn (array $l): bool => $l['ticket_id'] === $ticket_id && $l['kind'] === 'share' && $l['expires_at'] > $now_utc));
+    }
+
+    public function delete_share_link(int $ticket_id, int $link_id): bool
+    {
+        $before = count($this->share_links);
+        $this->share_links = array_filter($this->share_links, static fn (array $l): bool => ! ($l['id'] === $link_id && $l['ticket_id'] === $ticket_id && $l['kind'] === 'share'));
+        return count($this->share_links) < $before;
     }
 
     public function find_share_link(string $token_hash): ?array

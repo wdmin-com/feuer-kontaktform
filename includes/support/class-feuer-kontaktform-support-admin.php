@@ -1553,6 +1553,8 @@ final class Feuer_Kontaktform_Support_Admin
             'ticket_delivery_confirmed' => 'Empfang durch die Abteilung bestätigt',
             'ticket_auto_reply_failed' => 'Autoantwort konnte nicht gesendet werden',
             'ticket_replied' => 'Antwort gesendet',
+            'ticket_share_link_created' => 'Vorschau-Link erstellt',
+            'ticket_share_link_ended' => 'Geteilter Link beendet',
             'ticket_reply_failed' => 'Antwort konnte nicht gesendet werden',
             'ticket_workflow_updated' => 'Anfragestatus geändert',
             'ticket_deleted_permanently' => 'Anfrage endgültig gelöscht',

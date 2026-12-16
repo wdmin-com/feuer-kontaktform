@@ -429,7 +429,8 @@
           HOLD[t.status] ? null : h('button', { type: 'button', className: 'fk-button fk-button--primary', onClick: function () { props.onReply(t.id); } }, h(Icon, { name: 'email' }), 'Antworten'),
           workflow.concat(quick).map(function (action) {
             return h(ActionButton, { key: action, action: action, short: true, disabled: props.busy, onAction: props.onAction });
-          })) : null),
+          }),
+          t.share_url && t.status !== 'spam' && t.status !== 'trash' ? h('a', { className: 'fk-button', href: t.share_url, target: '_blank', rel: 'noopener' }, h(Icon, { name: 'share' }), 'Teilen') : null) : null),
 
       h('dl', { className: 'fk-desk-props' },
         h('div', null, h('dt', null, 'Priorität'), h('dd', null,

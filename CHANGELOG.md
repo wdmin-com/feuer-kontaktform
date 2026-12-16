@@ -2,6 +2,16 @@
 
 
 
+## [3.11.1] - 2026-12-16
+
+### Vorschau-Link: 12 Stunden offen, danach mit Anmeldung
+- Der Link aus der E-Mail öffnet sich 12 Stunden ohne Anmeldung. Danach führt er nach der Anmeldung zur selben Nachricht.
+- Neu: „Nachricht teilen“ auf der Vorschauseite. Das Team erstellt beliebig oft einen neuen Link und wählt, wie lange er von außen funktioniert (1 Stunde bis 30 Tage). Teilen darf, wer das Recht „Anfragen beantworten“ hat.
+- Der neue Link lässt sich kopieren, weitergeben oder per E-Mail senden. Er wird nur einmal angezeigt.
+- Laufende geteilte Links stehen in einer Liste und lassen sich mit „Beenden“ sofort schließen.
+- Ticket-Desk: Knopf „Teilen“ in der geöffneten Anfrage.
+- Neue Datei: `assets/js/fk-share.js`.
+
 ## [3.11.0] - 2026-12-16
 
 ### Schnellaktionen als Knöpfe

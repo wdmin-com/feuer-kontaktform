@@ -16,8 +16,16 @@
 .fk-share__fields dd { margin: 0; overflow-wrap: anywhere; }
 .fk-share__reply { display: flex; flex-direction: column; gap: var(--fk-space-2); padding: var(--fk-space-4); }
 
+/* Teilen */
+.fk-share__box { display: flex; flex-direction: column; gap: var(--fk-space-3); padding: var(--fk-space-4); }
+.fk-share__box .fk-hint, .fk-share__box .fk-label { margin: 0; }
+.fk-share__form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--fk-space-3); }
+.fk-share__links { display: flex; flex-direction: column; gap: var(--fk-space-2); margin: 0; padding: 0; list-style: none; }
+.fk-share .fk-button[hidden] { display: none; }
+
 /* Auf dem Telefon größere Flächen zum Tippen */
 @media (max-width: 600px) {
   .fk-share .fk-button { min-height: 40px; }
-  .fk-share .fk-textarea { font-size: 16px; }
+  .fk-share :is(.fk-textarea, .fk-input, .fk-select) { font-size: 16px; }
+  .fk-share :is(.fk-input, .fk-select) { min-height: 40px; }
 }

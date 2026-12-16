@@ -47,14 +47,19 @@ final class SharePageTest extends TestCase
         self::assertSame('', $this->page->create_url(0));
     }
 
-    public function test_link_expires_after_three_days(): void
+    public function test_mail_link_is_open_for_twelve_hours_then_needs_login(): void
     {
         $this->as_guest();
         $token = $this->token();
-        $end = self::NOW + 3 * DAY_IN_SECONDS;
+        $end = self::NOW + 12 * HOUR_IN_SECONDS;
 
         self::assertSame(5, $this->page->resolve($token, $end - 1)['ticket']['id']);
         self::assertNull($this->page->resolve($token, $end));
+        $GLOBALS['feuer_test']['logged_in'] = true;
+        self::assertNull($this->page->resolve($token, $end));
+        $this->as_team(false);
+        self::assertSame(5, $this->page->resolve($token, $end)['ticket']['id']);
+        $this->as_guest();
         self::assertNull($this->page->resolve(str_repeat('a', 64), self::NOW));
         self::assertNull($this->page->resolve('', self::NOW));
     }
@@ -115,6 +120,46 @@ final class SharePageTest extends TestCase
         self::assertSame('open', $this->store->tickets[5]['status']);
     }
 
+    public function test_team_shares_for_a_chosen_time_and_can_end_it(): void
+    {
+        $this->as_team();
+        $ticket = $this->store->get_ticket(5);
+        $now = time();
+        $tokens = [];
+        foreach ([1, 168] as $hours) {
+            $shared = $this->page->share($ticket, $hours, $now);
+            self::assertSame('', $shared['error']);
+            parse_str((string) parse_url($shared['url'], PHP_URL_QUERY), $query);
+            $tokens[$hours] = (string) $query['schluessel'];
+        }
+        self::assertTrue($tokens[1] !== $tokens[168]);
+        self::assertStringContainsString('end_share', $this->page->ticket_html($ticket, 'abc', 0));
+
+        $this->as_guest();
+        self::assertSame(5, $this->page->resolve($tokens[1], $now + HOUR_IN_SECONDS - 1)['ticket']['id']);
+        self::assertNull($this->page->resolve($tokens[1], $now + HOUR_IN_SECONDS));
+        self::assertSame(5, $this->page->resolve($tokens[168], $now + 6 * DAY_IN_SECONDS)['ticket']['id']);
+        self::assertSame('', $this->page->handle($ticket, 'end_share', '', 2)['done']);
+
+        $GLOBALS['feuer_test']['logged_in'] = true;
+        self::assertSame('', $this->page->handle(['id' => 6] + $ticket, 'end_share', '', 2)['done']);
+        self::assertSame('end_share', $this->page->handle($ticket, 'end_share', '', 2)['done']);
+        $this->as_guest();
+        self::assertNull($this->page->resolve($tokens[168], $now + 1));
+    }
+
+    public function test_sharing_needs_permission_a_listed_time_and_an_active_ticket(): void
+    {
+        $ticket = $this->store->get_ticket(5);
+        $this->as_team(false);
+        self::assertSame('', $this->page->share($ticket, 24)['url']);
+        self::assertStringNotContainsString('fk_hours', $this->page->ticket_html($ticket, 'abc', 0));
+        $this->as_team();
+        self::assertSame('', $this->page->share($ticket, 9999)['url']);
+        self::assertSame('', $this->page->share(['status' => 'spam'] + $ticket, 24)['url']);
+        self::assertSame([], $this->store->share_links);
+    }
+
     public function test_reply_errors_keep_the_status(): void
     {
         $this->as_team();
@@ -128,9 +173,9 @@ final class SharePageTest extends TestCase
     {
         $message = ['title' => 'Neue Anfrage #1', 'body' => 'Frage'];
         $with = Feuer_Kontaktform_Support_Notifications::email_body($message, 'https://desk', 'https://vorschau');
-        self::assertStringContainsString('3 Tage', $with);
+        self::assertStringContainsString('12 Stunden ohne Anmeldung', $with);
         self::assertStringContainsString('https://vorschau', $with);
-        self::assertStringNotContainsString('3 Tage', Feuer_Kontaktform_Support_Notifications::email_body($message, 'https://desk'));
+        self::assertStringNotContainsString('12 Stunden', Feuer_Kontaktform_Support_Notifications::email_body($message, 'https://desk'));
     }
 
     public function test_excerpt_uses_the_latest_message_and_is_short(): void

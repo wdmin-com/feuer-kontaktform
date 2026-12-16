@@ -516,6 +516,7 @@ final class Feuer_Kontaktform_Support_Rest
             'tags' => $this->store->get_tags($ticket_id),
             'held_status' => (string) ($ticket['held_status'] ?? ''),
             'resolved_at' => $this->iso_date((string) ($ticket['resolved_at'] ?? '')),
+            'share_url' => Feuer_Kontaktform_Support_Share_Page::team_url((int) $ticket['id']) . '#teilen',
             'status_url' => class_exists('Feuer_Kontaktform_Support_Status_Page') ? Feuer_Kontaktform_Support_Status_Page::url($ticket) : '',
             'events' => array_map(fn (array $e): array => [
                 'id' => (int) $e['id'],
