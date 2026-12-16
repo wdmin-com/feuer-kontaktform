@@ -82,9 +82,9 @@
 .feuer-support-admin .button:active { transform: translateY(1px); }
 .feuer-support-admin :is(.feuer-button-danger, .button.feuer-button-danger, .button-link-delete) { border-color: var(--fk-color-danger); background: var(--fk-color-surface); color: var(--fk-color-danger-text); }
 .feuer-support-admin :is(.feuer-button-danger, .button.feuer-button-danger):hover { border-color: var(--fk-color-danger-text); background: var(--fk-color-danger-soft); color: var(--fk-color-danger-text); }
-.feuer-support-admin .feuer-button-subtle,
-.feuer-support-admin .feuer-ticket-quick-actions .feuer-button-subtle { border-color: transparent; background: transparent; color: var(--fk-color-danger-text); }
-.feuer-support-admin .feuer-ticket-quick-actions .feuer-button-subtle:hover { border-color: var(--fk-color-danger); background: var(--fk-color-danger-soft); }
+.feuer-support-admin .feuer-button-subtle { border-color: transparent; background: transparent; color: var(--fk-color-danger-text); }
+.feuer-support-admin :is(.feuer-ticket-quick-actions, .feuer-ticket-bulk-actions) .feuer-button-subtle { border-color: var(--fk-color-danger); background: var(--fk-color-surface); color: var(--fk-color-danger-text); }
+.feuer-support-admin :is(.feuer-ticket-quick-actions, .feuer-ticket-bulk-actions) .feuer-button-subtle:hover { border-color: var(--fk-color-danger); background: var(--fk-color-danger-soft); }
 .feuer-support-admin :is(.button, input, select, textarea, summary, a):focus-visible { outline: none; box-shadow: var(--fk-focus-ring); }
 
 .feuer-support-admin :is(input[type="text"], input[type="email"], input[type="url"], input[type="number"], input[type="password"], input[type="search"], input[type="date"], input[type="time"], input[type="tel"], select, textarea) {

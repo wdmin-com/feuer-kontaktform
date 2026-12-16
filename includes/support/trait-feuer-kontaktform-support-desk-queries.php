@@ -68,12 +68,24 @@ trait Feuer_Kontaktform_Support_Desk_Queries
             KEY ticket_id (ticket_id),
             KEY message_id (message_id)
         ) $charset;");
+
+        dbDelta("CREATE TABLE {$this->desk_table('share_links')} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            ticket_id bigint(20) unsigned NOT NULL,
+            token_hash varchar(64) NOT NULL,
+            expires_at datetime NOT NULL,
+            created_at datetime NOT NULL,
+            PRIMARY KEY  (id),
+            UNIQUE KEY token_hash (token_hash),
+            KEY ticket_id (ticket_id),
+            KEY expires_at (expires_at)
+        ) $charset;");
     }
 
     private function drop_desk_tables(): void
     {
         global $wpdb;
-        foreach (['ticket_events', 'ticket_tags', 'ticket_attachments'] as $name) {
+        foreach (['ticket_events', 'ticket_tags', 'ticket_attachments', 'share_links'] as $name) {
             $wpdb->query("DROP TABLE IF EXISTS {$this->desk_table($name)}");
         }
     }
@@ -194,7 +206,31 @@ trait Feuer_Kontaktform_Support_Desk_Queries
         return is_array($row) ? $row : null;
     }
 
-    /** Removes attachments (files and rows), tags and events of a ticket. */
+    /** Speichert einen Vorschau-Link (nur den Hash) und räumt abgelaufene Links auf. Zeiten in UTC. */
+    public function add_share_link(int $ticket_id, string $token_hash, string $expires_at_utc): bool
+    {
+        global $wpdb;
+
+        $now = gmdate('Y-m-d H:i:s');
+        $wpdb->query($wpdb->prepare("DELETE FROM {$this->desk_table('share_links')} WHERE expires_at <= %s", $now));
+
+        return (bool) $wpdb->insert($this->desk_table('share_links'), [
+            'ticket_id' => $ticket_id,
+            'token_hash' => $token_hash,
+            'expires_at' => $expires_at_utc,
+            'created_at' => $now,
+        ], ['%d', '%s', '%s', '%s']);
+    }
+
+    public function find_share_link(string $token_hash): ?array
+    {
+        global $wpdb;
+
+        $row = $wpdb->get_row($wpdb->prepare("SELECT ticket_id, expires_at FROM {$this->desk_table('share_links')} WHERE token_hash = %s", $token_hash), ARRAY_A);
+        return is_array($row) ? $row : null;
+    }
+
+    /** Removes attachments (files and rows), tags, share links and events of a ticket. */
     private function delete_desk_data(int $ticket_id, bool $keep_events = false): void
     {
         global $wpdb;
@@ -204,6 +240,7 @@ trait Feuer_Kontaktform_Support_Desk_Queries
         }
         $wpdb->delete($this->desk_table('ticket_attachments'), ['ticket_id' => $ticket_id], ['%d']);
         $wpdb->delete($this->desk_table('ticket_tags'), ['ticket_id' => $ticket_id], ['%d']);
+        $wpdb->delete($this->desk_table('share_links'), ['ticket_id' => $ticket_id], ['%d']);
         if (! $keep_events) {
             $wpdb->delete($this->desk_table('ticket_events'), ['ticket_id' => $ticket_id], ['%d']);
         } else {

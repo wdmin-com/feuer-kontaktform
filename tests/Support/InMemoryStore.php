@@ -212,6 +212,20 @@ final class Feuer_Test_In_Memory_Store implements Feuer_Kontaktform_Support_Tick
         return null;
     }
 
+    /** @var array<string,array{ticket_id:int,expires_at:string}> */
+    public array $share_links = [];
+
+    public function add_share_link(int $ticket_id, string $token_hash, string $expires_at_utc): bool
+    {
+        $this->share_links[$token_hash] = ['ticket_id' => $ticket_id, 'expires_at' => $expires_at_utc];
+        return true;
+    }
+
+    public function find_share_link(string $token_hash): ?array
+    {
+        return $this->share_links[$token_hash] ?? null;
+    }
+
     public array $report = [];
 
     public function find_tickets_for_timer(string $status, string $date_column, string $before, int $limit = 200): array

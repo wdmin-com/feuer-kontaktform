@@ -91,7 +91,7 @@ function Should-Exclude {
     }
 
     if ($relative.StartsWith('assets/css/', [System.StringComparison]::OrdinalIgnoreCase) -and
-        $File.Name -notin @('fk-tokens.css', 'fk-components.css', 'fk-desk.css', 'fk-status.css', 'fk-motion.css', 'fk-classic.css', 'fk-simple.css', 'support-admin.css', 'support-frontend.css', 'support-admin-design.css', 'support-frontend-design.css')) {
+        $File.Name -notin @('fk-tokens.css', 'fk-components.css', 'fk-desk.css', 'fk-status.css', 'fk-share.css', 'fk-motion.css', 'fk-classic.css', 'fk-simple.css', 'support-admin.css', 'support-frontend.css', 'support-admin-design.css', 'support-frontend-design.css')) {
         return $true
     }
 

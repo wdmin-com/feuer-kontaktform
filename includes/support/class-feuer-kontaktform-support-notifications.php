@@ -42,7 +42,8 @@ final class Feuer_Kontaktform_Support_Notifications
         private Feuer_Kontaktform_Support_Access $access,
         private ?Feuer_Kontaktform_Support_Telegram $telegram = null,
         /** @var (callable(string,string,string):bool)|null Sends a plain e-mail with the plugin's sender settings. */
-        private $send_mail = null
+        private $send_mail = null,
+        private ?Feuer_Kontaktform_Support_Share_Page $share_page = null
     ) {
     }
 
@@ -265,6 +266,7 @@ final class Feuer_Kontaktform_Support_Notifications
             $team = $event === 'new_ticket' ? $this->team_ids() : [];
             $message = self::build_message($event, $ticket);
             $url = self::desk_url($ticket_id);
+            $preview_url = null;
 
             foreach (self::recipients($event, $ticket, $actor_id, $team, $fallback) as $user_id) {
                 $skip = [];
@@ -272,7 +274,11 @@ final class Feuer_Kontaktform_Support_Notifications
                 if ($event === 'new_ticket' && ! empty($settings['ticket_notification_enabled']) && in_array($user_id, $fallback, true)) {
                     $skip[] = 'email';
                 }
-                $this->notify_user($user_id, $event, $message, $url, $skip);
+                // Ein Vorschau-Link je Ereignis, und nur, wenn ihn jemand per E-Mail bekommt.
+                if ($preview_url === null && $this->share_page && ! in_array('email', $skip, true) && self::wants(self::get_prefs($user_id), 'email', $event)) {
+                    $preview_url = $this->share_page->create_url($ticket_id);
+                }
+                $this->notify_user($user_id, $event, $message, $url, $skip, false, (string) $preview_url);
             }
         } catch (Throwable $exception) {
             $this->db->log('notification_failed', 'ticket', $ticket_id, ['event' => $event, 'message' => $exception->getMessage()]);
@@ -292,7 +298,7 @@ final class Feuer_Kontaktform_Support_Notifications
      * @param string[] $skip Channels to leave out.
      * @return array<string,bool> Channel => sent.
      */
-    public function notify_user(int $user_id, string $event, array $message, string $url, array $skip = [], bool $force = false): array
+    public function notify_user(int $user_id, string $event, array $message, string $url, array $skip = [], bool $force = false, string $preview_url = ''): array
     {
         $prefs = self::get_prefs($user_id);
         $channels = self::get_channels();
@@ -303,7 +309,7 @@ final class Feuer_Kontaktform_Support_Notifications
                 continue;
             }
             $results[$channel] = match ($channel) {
-                'email' => $this->send_email($user_id, $message, $url),
+                'email' => $this->send_email($user_id, $message, $url, $preview_url),
                 'telegram' => $this->telegram ? $this->telegram->send_text_to_wp_user($user_id, $message['title'] . "\n" . $message['body'] . "\n" . $url) : false,
                 'webpush' => $this->send_push($user_id, $message, $url, $channels['webpush']),
                 'signal' => Feuer_Kontaktform_Support_Signal::is_ready($channels['signal']) && $prefs['signal_phone'] !== ''
@@ -316,15 +322,23 @@ final class Feuer_Kontaktform_Support_Notifications
         return $results;
     }
 
-    private function send_email(int $user_id, array $message, string $url): bool
+    /** Text der E-Mail; der Vorschau-Link steht zuerst, weil er ohne Anmeldung funktioniert. */
+    public static function email_body(array $message, string $url, string $preview_url = ''): string
+    {
+        return $message['title'] . "\n" . $message['body'] . "\n\n"
+            . Feuer_Kontaktform_Support_Share_Page::mail_hint($preview_url)
+            . 'Im Ticket-Desk öffnen: ' . $url
+            . "\n\n—\nSie erhalten diese Nachricht, weil Sie sie im Ticket-Desk unter „Meine Benachrichtigungen“ eingeschaltet haben.";
+    }
+
+    private function send_email(int $user_id, array $message, string $url, string $preview_url = ''): bool
     {
         $user = get_user_by('id', $user_id);
         if (! $user || ! is_email($user->user_email)) {
             return false;
         }
         $site = (string) get_bloginfo('name');
-        $body = $message['title'] . "\n" . $message['body'] . "\n\nÖffnen: " . $url
-            . "\n\n—\nSie erhalten diese Nachricht, weil Sie sie im Ticket-Desk unter „Meine Benachrichtigungen“ eingeschaltet haben.";
+        $body = self::email_body($message, $url, $preview_url);
         $subject = '[' . $site . '] ' . $message['title'];
         if (is_callable($this->send_mail)) {
             return (bool) ($this->send_mail)($user->user_email, $subject, $body);

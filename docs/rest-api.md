@@ -8,7 +8,7 @@ Namespace: `feuer-kontaktform/v1`. Authentifizierung über das WordPress-Login-C
 | Methode | Route | Zweck |
 |---|---|---|
 | GET | `/meta` | Abteilungen, Themen, Teammitglieder, Zähler je Ansicht, Statusbezeichnungen, Rechte des aktuellen Benutzers |
-| GET | `/tickets` | Liste mit Paginierung (`page`, `per_page` ≤ 100) und Filtern (`view`, `status`, `search`, `department_id`, `topic_id`, `assigned` = `me`/`none`/ID, `date_from`, `date_to`, `order`, `orderby`). Gesamtzahl in `X-WP-Total`, Seiten in `X-WP-TotalPages` |
+| GET | `/tickets` | Liste mit Paginierung (`page`, `per_page` ≤ 100) und Filtern (`view`, `status`, `search`, `department_id`, `topic_id`, `assigned` = `me`/`none`/ID, `date_from`, `date_to`, `order`, `orderby`). Gesamtzahl in `X-WP-Total`, Seiten in `X-WP-TotalPages`. `excerpt` enthält den Anfang der letzten Nachricht des Absenders |
 | GET | `/tickets/{id}` | Anfrage mit Verlauf, internen Notizen und `allowed_actions` |
 | POST | `/tickets/{id}/workflow` | `action`: `spam`, `unspam`, `trash`, `untrash`, `archive`, `unarchive`, `open`, `in_progress`, `resolve`. Nicht erlaubte Übergänge liefern 409 |
 | POST | `/tickets/{id}/assign` | `user_id` (0 = Zuständigkeit entfernen) |

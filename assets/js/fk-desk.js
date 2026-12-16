@@ -50,6 +50,12 @@
     archive: 'Archivieren', unarchive: 'Wiederherstellen', spam: 'Als Spam markieren', unspam: 'Kein Spam',
     trash: 'In den Papierkorb', untrash: 'Wiederherstellen'
   };
+  /** Kurze Beschriftung für die Schnellaktionen; der volle Text steht im title. */
+  var QUICK_LABELS = { archive: 'Archivieren', spam: 'Spam', trash: 'Papierkorb', unspam: 'Kein Spam', untrash: 'Wiederherstellen', unarchive: 'Wiederherstellen' };
+  var ACTION_ICONS = {
+    open: 'undo', in_progress: 'hammer', pending: 'format-chat', resolve: 'yes-alt',
+    archive: 'archive', unarchive: 'undo', spam: 'shield', unspam: 'undo', trash: 'trash', untrash: 'undo'
+  };
   var DONE_LABELS = {
     open: 'wieder geöffnet', in_progress: 'in Bearbeitung', pending: 'wartet auf Rückmeldung', resolve: 'erledigt',
     archive: 'archiviert', unarchive: 'wiederhergestellt', spam: 'als Spam markiert', unspam: 'wiederhergestellt',
@@ -73,6 +79,24 @@
     return actions.reduce(function (promise, action) {
       return promise.then(function () { return ui.api('/tickets/' + id + '/workflow', { method: 'POST', data: { action: action } }); });
     }, Promise.resolve());
+  }
+
+  /** Schnellaktionen für einen Status, passend zu den Regeln im Ticket-Service. */
+  function quickActions(status) {
+    if (HOLD[status]) { return [HOLD[status]].concat(status === 'trash' ? [] : ['trash']); }
+    return ['archive', 'spam', 'trash'];
+  }
+
+  /** Aktion als Knopf mit Symbol und Text. */
+  function ActionButton(props) {
+    var action = props.action;
+    var label = props.short ? (QUICK_LABELS[action] || ACTION_LABELS[action]) : ACTION_LABELS[action];
+    return h('button', {
+      type: 'button', title: ACTION_LABELS[action], disabled: props.disabled,
+      'aria-label': props.code ? ACTION_LABELS[action] + ': Anfrage ' + props.code : undefined,
+      className: 'fk-button' + (props.className ? ' ' + props.className : '') + (action === 'trash' || action === 'spam' ? ' fk-button--danger' : ''),
+      onClick: function (e) { e.stopPropagation(); props.onAction(action); }
+    }, h(Icon, { name: ACTION_ICONS[action] }), label);
   }
 
   function StatusBadge(props) {
@@ -107,13 +131,22 @@
             h('span', { className: 'screen-reader-text' }, 'Priorität ' + (t.priority_label || t.priority) + ': ')) : null,
           h('span', { className: 'fk-mono fk-muted' }, '#' + t.code), ' ',
           t.subject || '(ohne Betreff)'),
+        t.excerpt ? h('p', { className: 'fk-desk-row__preview' }, t.excerpt) : null,
         h('div', { className: 'fk-ticket-row__meta' },
           h('span', { className: 'fk-desk-row__who' }, (t.sender.name || t.sender.email) + (t.department.name ? ' · ' + t.department.name : '')),
           h(StatusBadge, { status: t.status, label: t.status_label }),
           t.awaiting_reply && t.first_response_at ? h('span', { className: 'fk-badge fk-badge--info' }, 'Neue Nachricht') : null,
           t.overdue ? h('span', { className: 'fk-badge fk-badge--danger' }, 'Überfällig') : null,
           t.assigned_user ? h(ui.Avatar, { name: t.assigned_user.name }) : null)),
-      h('span', { className: 'fk-ticket-row__time', title: ui.formatDate(t.updated_at) }, ui.shortTime(t.updated_at)));
+      h('span', { className: 'fk-ticket-row__time', title: ui.formatDate(t.updated_at) }, ui.shortTime(t.updated_at)),
+      canReply ? h('div', { className: 'fk-desk-row__actions', role: 'group', 'aria-label': 'Schnellaktionen für Anfrage ' + t.code },
+        HOLD[t.status] ? null : h('button', {
+          type: 'button', className: 'fk-button fk-button--sm', title: 'Antworten', 'aria-label': 'Antworten: Anfrage ' + t.code,
+          onClick: function (e) { e.stopPropagation(); props.onReply(t.id); }
+        }, h(Icon, { name: 'email' }), 'Antworten'),
+        quickActions(t.status).map(function (action) {
+          return h(ActionButton, { key: action, action: action, short: true, code: t.code, className: 'fk-button--sm', disabled: props.busy, onAction: function (a) { props.onAction(t.id, a, t.status); } });
+        })) : null);
   }
 
   function SkeletonRows() {
@@ -134,12 +167,7 @@
     return h('div', { className: 'fk-desk-bulk', role: 'toolbar', 'aria-label': 'Aktionen für ausgewählte Anfragen' },
       h('strong', null, props.count + ' ausgewählt'),
       actions.map(function (action) {
-        return h('button', {
-          key: action, type: 'button',
-          className: 'fk-button fk-button--sm' + (action === 'trash' || action === 'spam' ? ' fk-button--danger' : ''),
-          disabled: props.busy,
-          onClick: function () { props.onAction(action); }
-        }, ACTION_LABELS[action]);
+        return h(ActionButton, { key: action, action: action, className: 'fk-button--sm', disabled: props.busy, onAction: props.onAction });
       }),
       h('button', { type: 'button', className: 'fk-button fk-button--ghost fk-button--sm', onClick: props.onClear }, 'Auswahl aufheben'));
   }
@@ -306,9 +334,9 @@
 
     useEffect(function () { try { if (text) { window.sessionStorage.setItem(draftKey, text); } else { window.sessionStorage.removeItem(draftKey); } } catch (e) { /* storage unavailable */ } }, [text]);
     useEffect(function () {
-      if (props.focusSignal && props.focusSignal.mode) {
+      if (props.focusSignal && props.focusSignal.id === t.id) {
         setMode(props.focusSignal.mode);
-        setTimeout(function () { if (props.textareaRef.current) { props.textareaRef.current.focus(); } }, 0);
+        setTimeout(function () { if (props.textareaRef.current) { props.textareaRef.current.focus(); } props.onFocused(); }, 0);
       }
     }, [props.focusSignal]);
 
@@ -381,8 +409,9 @@
     var showFields = fieldsState[0];
     var setShowFields = fieldsState[1];
 
-    var primary = (t.allowed_actions || []).filter(function (a) { return ['resolve', 'open', 'pending', 'unarchive', 'unspam', 'untrash'].indexOf(a) !== -1; });
-    var secondary = (t.allowed_actions || []).filter(function (a) { return primary.indexOf(a) === -1; });
+    var allowed = t.allowed_actions || [];
+    var workflow = ['resolve', 'in_progress', 'pending', 'open'].filter(function (a) { return allowed.indexOf(a) !== -1; });
+    var quick = quickActions(t.status).filter(function (a) { return allowed.indexOf(a) !== -1; });
     var fields = t.fields || {};
     var fieldKeys = Object.keys(fields).filter(function (k) { return fields[k] !== '' && fields[k] !== null && k !== 'nachricht'; });
 
@@ -397,14 +426,10 @@
         h('p', { className: 'fk-muted' },
           (t.sender.name || '') + (t.sender.email ? ' <' + t.sender.email + '>' : '') + (t.sender_phone ? ' · ' + t.sender_phone : '') + ' · eingegangen ' + ui.formatDate(t.created_at)),
         canReply ? h('div', { className: 'fk-row fk-desk-actions' },
-          primary.map(function (action) {
-            return h('button', { key: action, type: 'button', className: 'fk-button' + (action === 'resolve' ? ' fk-button--primary' : ''), disabled: props.busy, onClick: function () { props.onAction(action); } },
-              ACTION_LABELS[action]);
-          }),
-          secondary.length ? h('select', {
-            className: 'fk-select fk-desk-actions__more', value: '', disabled: props.busy, 'aria-label': 'Weitere Aktionen',
-            onChange: function (e) { if (e.target.value) { props.onAction(e.target.value); } }
-          }, h('option', { value: '' }, 'Weitere Aktionen …'), secondary.map(function (a) { return h('option', { key: a, value: a }, ACTION_LABELS[a]); })) : null) : null),
+          HOLD[t.status] ? null : h('button', { type: 'button', className: 'fk-button fk-button--primary', onClick: function () { props.onReply(t.id); } }, h(Icon, { name: 'email' }), 'Antworten'),
+          workflow.concat(quick).map(function (action) {
+            return h(ActionButton, { key: action, action: action, short: true, disabled: props.busy, onAction: props.onAction });
+          })) : null),
 
       h('dl', { className: 'fk-desk-props' },
         h('div', null, h('dt', null, 'Priorität'), h('dd', null,
@@ -448,7 +473,7 @@
         h('h3', { className: 'fk-heading' }, 'Verlauf'),
         h('label', { className: 'fk-checkbox' }, h('input', { type: 'checkbox', checked: showEvents, onChange: function () { setShowEvents(!showEvents); } }), 'Änderungen anzeigen')),
       h(Timeline, { ticket: t, meta: meta, showEvents: showEvents }),
-      canReply ? h(Composer, { ticket: t, meta: meta, onUpdated: props.onUpdated, textareaRef: props.textareaRef, focusSignal: props.focusSignal, key: 'composer-' + t.id }) : null);
+      canReply ? h(Composer, { ticket: t, meta: meta, onUpdated: props.onUpdated, textareaRef: props.textareaRef, focusSignal: props.focusSignal, onFocused: props.onFocused, key: 'composer-' + t.id }) : null);
   }
 
   /* ------------------------------------------------------------------ */
@@ -729,6 +754,14 @@
 
     function openTicket(id) { setCurrentId(id); }
 
+    /** Öffnet die Anfrage und setzt den Cursor ins Antwort- bzw. Notizfeld. */
+    function compose(id, mode) {
+      setCurrentId(id);
+      setFocusSignal({ id: id, mode: mode, at: Date.now() });
+    }
+
+    function replyTo(id) { compose(id, 'reply'); }
+
     function move(step) {
       if (!list.items.length) { return; }
       var index = list.items.findIndex(function (t) { return t.id === currentId; });
@@ -751,8 +784,8 @@
         else if (key === '/') { event.preventDefault(); if (searchRef.current) { searchRef.current.focus(); } }
         else if (key === '?') { event.preventDefault(); setHelp(true); }
         else if (key === 'Escape' && currentId) { setCurrentId(0); }
-        else if (canReply && detail.data && key === 'r') { event.preventDefault(); setFocusSignal({ mode: 'reply', at: Date.now() }); }
-        else if (canReply && detail.data && key === 'n') { event.preventDefault(); setFocusSignal({ mode: 'note', at: Date.now() }); }
+        else if (canReply && detail.data && key === 'r') { event.preventDefault(); compose(detail.data.id, 'reply'); }
+        else if (canReply && detail.data && key === 'n') { event.preventDefault(); compose(detail.data.id, 'note'); }
         else if (canReply && detail.data && key === 'e' && (detail.data.allowed_actions || []).indexOf('resolve') !== -1) { event.preventDefault(); applyAction(detail.data.id, 'resolve', detail.data.status); }
         else if (canReply && key === 'x' && currentId) { event.preventDefault(); toggle(currentId); }
       }
@@ -837,7 +870,7 @@
           : h(ui.Empty, { icon: view === 'trash' ? 'trash' : 'yes-alt', art: ['unresolved', 'mine', 'unassigned', 'overdue'].indexOf(view) !== -1 ? 'done' : '', title: empty[0], text: empty[1] })) : null,
         list.items.length ? h('div', { key: 'rows-' + view, ref: rowsRef, className: 'fk-desk-rows', role: 'listbox', 'aria-label': currentNav.label },
           list.items.map(function (t) {
-            return h(TicketRow, { key: t.id, ticket: t, current: t.id === currentId, selected: selected.indexOf(t.id) !== -1, onOpen: openTicket, onToggle: toggle });
+            return h(TicketRow, { key: t.id, ticket: t, current: t.id === currentId, selected: selected.indexOf(t.id) !== -1, busy: busy, onOpen: openTicket, onToggle: toggle, onReply: replyTo, onAction: applyAction });
           })) : null,
         list.pages > 1 ? h('div', { className: 'fk-desk-pager' },
           h('button', { type: 'button', className: 'fk-button fk-button--sm', disabled: page <= 1, onClick: function () { setPage(page - 1); } }, '‹ Zurück'),
@@ -853,6 +886,8 @@
           key: 'detail-' + detail.data.id,
           ticket: detail.data, meta: meta, busy: busy, textareaRef: textareaRef, focusSignal: focusSignal,
           onClose: function () { setCurrentId(0); },
+          onReply: replyTo,
+          onFocused: function () { setFocusSignal(null); },
           onAction: function (action) { applyAction(detail.data.id, action, detail.data.status); },
           onPriority: function (priority) { updateTicket('/priority', { priority: priority }, 'Priorität geändert'); },
           onDepartment: function (departmentId) { moveDepartment(departmentId); },

@@ -1642,7 +1642,8 @@ final class Feuer_Kontaktform_Support_DB implements Feuer_Kontaktform_Support_Ti
             $order = $order === 'DESC' ? 'ASC' : 'DESC';
         }
 
-        $sql = "SELECT t.*, d.name AS department_name, d.email AS department_email, p.title AS topic_title, p.email_override AS topic_email, u.display_name AS assigned_user_name
+        $sql = "SELECT t.*, d.name AS department_name, d.email AS department_email, p.title AS topic_title, p.email_override AS topic_email, u.display_name AS assigned_user_name,
+                (SELECT LEFT(m.body, 600) FROM {$this->messages_table} m WHERE m.ticket_id = t.id AND m.direction = 'inbound' ORDER BY m.id DESC LIMIT 1) AS last_inbound_body
             FROM {$this->tickets_table} t
             LEFT JOIN {$this->departments_table} d ON d.id = t.department_id
             LEFT JOIN {$this->topics_table} p ON p.id = t.topic_id

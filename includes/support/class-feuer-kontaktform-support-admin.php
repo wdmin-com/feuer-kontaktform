@@ -661,7 +661,7 @@ final class Feuer_Kontaktform_Support_Admin
                     <button class="button">Filtern</button>
                 </form>
                 <?php if ($can_reply && $tickets !== []) : ?>
-                    <form method="post" id="feuer-ticket-bulk-form" class="feuer-ticket-bulk-form"><?php wp_nonce_field('feuer_support_admin'); ?><input type="hidden" name="feuer_support_action" value="bulk_ticket_action"><label>Ausgewählte Anfragen<select name="bulk_action" required><option value="">Aktion wählen</option><option value="spam">Als Spam markieren</option><option value="trash">In Papierkorb</option><option value="archive">Archivieren</option><option value="restore">Wiederherstellen</option></select></label><button class="button">Anwenden</button><span class="description">Maximal 200 Anfragen pro Vorgang.</span></form>
+                    <form method="post" id="feuer-ticket-bulk-form" class="feuer-ticket-bulk-form"><?php wp_nonce_field('feuer_support_admin'); ?><input type="hidden" name="feuer_support_action" value="bulk_ticket_action"><span class="feuer-ticket-bulk-label" id="feuer-ticket-bulk-label">Ausgewählte Anfragen</span><span class="feuer-ticket-bulk-actions" role="group" aria-labelledby="feuer-ticket-bulk-label"><?php if ($view === 'active') : ?><button class="button" name="bulk_action" value="spam">Spam</button><button class="button" name="bulk_action" value="archive">Archivieren</button><?php else : ?><button class="button" name="bulk_action" value="restore">Wiederherstellen</button><?php endif; ?><?php if ($view !== 'trash') : ?><button class="button feuer-button-subtle" name="bulk_action" value="trash">Papierkorb</button><?php endif; ?></span><span class="description">Maximal 200 Anfragen pro Vorgang.</span></form>
                 <?php endif; ?>
                 <div class="feuer-ticket-list">
                     <?php if ($tickets === []) : ?>
@@ -830,7 +830,7 @@ final class Feuer_Kontaktform_Support_Admin
                                         <form method="post" data-feuer-confirm="Diese Anfrage mit allen Nachrichten und Anhängen endgültig löschen? Dieser Vorgang kann nicht rückgängig gemacht werden."><?php wp_nonce_field('feuer_support_admin'); ?><input type="hidden" name="feuer_support_action" value="delete_ticket_permanently"><input type="hidden" name="ticket_id" value="<?php echo esc_attr((string) $ticket['id']); ?>"><button class="button feuer-button-danger">Löschen</button></form>
                                     <?php endif; ?>
                                 <?php else : ?>
-                                    <form method="post"><?php wp_nonce_field('feuer_support_admin'); ?><input type="hidden" name="feuer_support_action" value="trash_ticket"><input type="hidden" name="ticket_id" value="<?php echo esc_attr((string) $ticket['id']); ?>"><button class="button feuer-button-subtle" title="In Papierkorb verschieben">Löschen</button></form>
+                                    <form method="post"><?php wp_nonce_field('feuer_support_admin'); ?><input type="hidden" name="feuer_support_action" value="trash_ticket"><input type="hidden" name="ticket_id" value="<?php echo esc_attr((string) $ticket['id']); ?>"><button class="button feuer-button-subtle" title="In den Papierkorb verschieben">Papierkorb</button></form>
                                 <?php endif; ?>
                             </div>
                         <?php endif; ?>

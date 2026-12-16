@@ -332,8 +332,8 @@
 .feuer-telegram-page .notice.inline { margin: 18px 0 0; }
 
 .feuer-ticket-filters, .feuer-ticket-bulk-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 14px 0 18px; padding: 14px; border: 1px solid var(--feuer-line); border-radius: 8px; background: var(--feuer-panel-soft); }
-.feuer-ticket-filters label, .feuer-ticket-bulk-form label, .feuer-ticket-assignment label { display: grid; gap: 5px; color: var(--fk-color-text-muted); font-size: 11px; font-weight: 600; }
-.feuer-ticket-filters select, .feuer-ticket-filters input, .feuer-ticket-bulk-form select, .feuer-ticket-assignment select { min-width: 130px; }
+.feuer-ticket-filters label, .feuer-ticket-assignment label { display: grid; gap: 5px; color: var(--fk-color-text-muted); font-size: 11px; font-weight: 600; }
+.feuer-ticket-filters select, .feuer-ticket-filters input, .feuer-ticket-assignment select { min-width: 130px; }
 .feuer-ticket-bulk-form { margin-bottom: 12px; }
 .feuer-ticket-select { position: absolute; z-index: 2; top: 18px; left: 13px; }
 .feuer-ticket-select input { width: 17px; height: 17px; }
@@ -626,8 +626,8 @@
   margin: 0 0 12px;
   padding: 9px 12px;
 }
-.feuer-ticket-bulk-form label { display: flex; align-items: center; gap: 10px; margin: 0 !important; }
-.feuer-ticket-bulk-form select { width: 190px; min-height: 38px; }
+.feuer-ticket-bulk-label { color: var(--fk-color-text-muted); font-size: 12px; font-weight: 600; }
+.feuer-ticket-bulk-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .feuer-ticket-bulk-form .button { min-height: 38px; }
 .feuer-ticket-bulk-form .description { margin: 0; font-size: 11px; }
 .feuer-ticket-list { gap: 8px; }
@@ -653,13 +653,9 @@
 @media (max-width: 782px) {
   .feuer-ticket-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .feuer-ticket-bulk-form { align-items: flex-start; flex-wrap: wrap; }
-  .feuer-ticket-bulk-form label { align-items: flex-start; flex-direction: column; gap: 5px; }
 }
 @media (max-width: 520px) {
   .feuer-ticket-filters { grid-template-columns: 1fr; }
-  .feuer-ticket-bulk-form { display: grid; grid-template-columns: 1fr auto; }
-  .feuer-ticket-bulk-form label { grid-column: 1 / -1; }
-  .feuer-ticket-bulk-form select { width: 100%; }
   .feuer-ticket-quick-actions { justify-content: flex-start; padding: 0 10px 9px; }
 }
 

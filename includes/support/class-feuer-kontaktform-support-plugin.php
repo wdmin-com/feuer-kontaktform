@@ -22,6 +22,7 @@ final class Feuer_Kontaktform_Support_Plugin
     private Feuer_Kontaktform_Support_Rest_Desk $rest_desk;
     private Feuer_Kontaktform_Support_Routing $routing;
     private Feuer_Kontaktform_Support_Rest_Routing $rest_routing;
+    private Feuer_Kontaktform_Support_Share_Page $share_page;
 
     public function __construct(
         private Feuer_Kontaktform_Support_DB $db,
@@ -41,9 +42,10 @@ final class Feuer_Kontaktform_Support_Plugin
             $this->tickets,
             $this->mailer
         );
+        $this->share_page = new Feuer_Kontaktform_Support_Share_Page($this->db, $access, $this->tickets, $this->rest);
         $send_plain = fn (string $to, string $subject, string $body): bool => ! empty($this->mailer->send_plain($to, $subject, $body)['success']);
         $this->automation = new Feuer_Kontaktform_Support_Automation($this->db, $this->tickets, $send_plain);
-        $this->notifications = new Feuer_Kontaktform_Support_Notifications($this->db, $access, $this->telegram, $send_plain);
+        $this->notifications = new Feuer_Kontaktform_Support_Notifications($this->db, $access, $this->telegram, $send_plain, $this->share_page);
         $this->status_page = new Feuer_Kontaktform_Support_Status_Page($this->db, $this->mailer);
         $this->rest_desk = new Feuer_Kontaktform_Support_Rest_Desk($this->db, $access, $this->notifications, $this->telegram);
         $this->routing = new Feuer_Kontaktform_Support_Routing($this->db, [$this, 'notify_department']);
@@ -104,6 +106,7 @@ final class Feuer_Kontaktform_Support_Plugin
         $this->status_page->register();
         $this->rest_desk->register();
         $this->rest_routing->register();
+        $this->share_page->register();
         add_action(Feuer_Kontaktform_Support_Routing::UNROUTED_ACTION, [$this, 'notify_unrouted']);
     }
 
@@ -135,7 +138,7 @@ final class Feuer_Kontaktform_Support_Plugin
             (string) get_option('admin_email')
         );
         $site_name = sanitize_text_field((string) (($settings['site_name'] ?? '') ?: get_bloginfo('name')));
-        $notice = Feuer_Kontaktform_Support_Routing::unrouted_notice($ticket, $site_name, Feuer_Kontaktform_Support_Notifications::desk_url($ticket_id));
+        $notice = Feuer_Kontaktform_Support_Routing::unrouted_notice($ticket, $site_name, Feuer_Kontaktform_Support_Notifications::desk_url($ticket_id), $emails === [] ? '' : Feuer_Kontaktform_Support_Share_Page::mail_hint($this->share_page->create_url($ticket_id)));
         foreach ($emails as $email) {
             $result = $this->mailer->send_plain($email, $notice['subject'], $notice['body']);
             if (empty($result['success'])) {
@@ -196,7 +199,8 @@ final class Feuer_Kontaktform_Support_Plugin
             . "\nBetreff: " . sanitize_text_field((string) ($ticket['subject'] ?: $ticket['topic_title'] ?: 'Anfrage'))
             . "\nAbteilung: " . sanitize_text_field((string) ($ticket['department_name'] ?? ''))
             . "\nVon: " . sanitize_text_field((string) $ticket['sender_name'])
-            . "\n\nÖffnen: " . admin_url('admin.php?page=feuer-kontaktform-tickets&feuer_search=' . rawurlencode((string) $ticket['ticket_code']));
+            . "\n\n" . Feuer_Kontaktform_Support_Share_Page::mail_hint($this->share_page->create_url($ticket_id))
+            . 'Im Ticket-Desk öffnen: ' . Feuer_Kontaktform_Support_Notifications::desk_url($ticket_id);
         if (! wp_mail($emails, $subject, $body)) {
             $this->db->log('ticket_notification_email_failed', 'ticket', $ticket_id, ['recipient_count' => count($emails)]);
         }

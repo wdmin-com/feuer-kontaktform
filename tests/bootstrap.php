@@ -21,6 +21,7 @@ require $root . '/includes/support/class-feuer-kontaktform-support-imap-client.p
 require $root . '/includes/support/class-feuer-kontaktform-support-attachments.php';
 require $root . '/includes/support/class-feuer-kontaktform-support-web-push.php';
 require $root . '/includes/support/class-feuer-kontaktform-support-signal.php';
+require $root . '/includes/support/class-feuer-kontaktform-support-share-page.php';
 require $root . '/includes/support/class-feuer-kontaktform-support-desk-page.php';
 require $root . '/includes/support/class-feuer-kontaktform-support-notifications.php';
 require $root . '/includes/support/class-feuer-kontaktform-support-automation.php';

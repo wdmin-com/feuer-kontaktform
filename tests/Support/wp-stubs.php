@@ -189,6 +189,11 @@ class WP_Error
         return $this->code;
     }
 
+    public function get_error_message(): string
+    {
+        return $this->message;
+    }
+
     public function get_error_data(): array
     {
         return $this->data;
@@ -281,4 +286,34 @@ function update_user_meta(int $user_id, string $key, $value): bool
 function esc_url_raw(string $url): string
 {
     return $url;
+}
+
+function esc_html($text): string
+{
+    return htmlspecialchars((string) $text, ENT_QUOTES);
+}
+
+function esc_attr($text): string
+{
+    return esc_html($text);
+}
+
+function esc_textarea($text): string
+{
+    return esc_html($text);
+}
+
+function esc_url(string $url): string
+{
+    return esc_html($url);
+}
+
+function wp_date(string $format, ?int $timestamp = null): string
+{
+    return (new DateTimeImmutable('@' . ($timestamp ?? time())))->setTimezone(wp_timezone())->format($format);
+}
+
+function wp_login_url(string $redirect = ''): string
+{
+    return 'https://example.org/wp-login.php?redirect_to=' . rawurlencode($redirect);
 }

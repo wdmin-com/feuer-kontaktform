@@ -19,7 +19,7 @@ final class Feuer_Kontaktform_Support_Rest
 
     private const VIEWS = ['active', 'spam', 'trash', 'archived'];
 
-    private const STATUS_LABELS = [
+    public const STATUS_LABELS = [
         'open' => 'Offen',
         'in_progress' => 'In Bearbeitung',
         'pending' => 'Wartet auf Rückmeldung',
@@ -316,7 +316,17 @@ final class Feuer_Kontaktform_Support_Rest
     /** @return WP_REST_Response|WP_Error */
     public function reply(WP_REST_Request $request)
     {
-        $ticket_id = (int) $request['id'];
+        $error = $this->send_reply((int) $request['id'], (string) $request['message']);
+
+        return $error ?? $this->get_ticket($request);
+    }
+
+    /**
+     * Sendet eine Antwort an den Absender und speichert sie im Verlauf.
+     * Die Berechtigung prüft der Aufrufer (REST-Route bzw. Vorschauseite).
+     */
+    public function send_reply(int $ticket_id, string $text): ?WP_Error
+    {
         $ticket = $this->store->get_ticket($ticket_id);
         if (! $ticket) {
             return $this->not_found();
@@ -324,7 +334,7 @@ final class Feuer_Kontaktform_Support_Rest
         if (! Feuer_Kontaktform_Support_Ticket_Service::is_active_status((string) $ticket['status'])) {
             return new WP_Error('feuer_ticket_on_hold', 'Anfragen in Spam, Archiv oder Papierkorb können nicht beantwortet werden.', ['status' => 409]);
         }
-        $message = sanitize_textarea_field((string) $request['message']);
+        $message = sanitize_textarea_field($text);
         if ($message === '') {
             return new WP_Error('feuer_empty_message', 'Der Antworttext fehlt.', ['status' => 400]);
         }
@@ -354,7 +364,7 @@ final class Feuer_Kontaktform_Support_Rest
         ]);
         $this->store->log('ticket_replied', 'ticket', $ticket_id, ['ticket_code' => (string) $ticket['ticket_code'], 'actor_name' => $actor_name]);
 
-        return $this->get_ticket($request);
+        return null;
     }
 
     /** @return WP_REST_Response|WP_Error */
@@ -411,6 +421,7 @@ final class Feuer_Kontaktform_Support_Rest
             'code' => (string) ($ticket['ticket_code'] ?? ''),
             'origin' => (string) ($ticket['origin'] ?? 'web_form'),
             'subject' => (string) ($ticket['subject'] ?? '') !== '' ? (string) $ticket['subject'] : (string) ($ticket['topic_title'] ?? ''),
+            'excerpt' => self::excerpt($ticket),
             'status' => $status,
             'status_label' => self::STATUS_LABELS[$status] ?? $status,
             'department' => ['id' => (int) ($ticket['department_id'] ?? 0), 'name' => (string) ($ticket['department_name'] ?? '')],
@@ -431,6 +442,18 @@ final class Feuer_Kontaktform_Support_Rest
             'created_at' => $this->iso_date((string) ($ticket['created_at'] ?? '')),
             'updated_at' => $this->iso_date((string) ($ticket['updated_at'] ?? '')),
         ];
+    }
+
+    /** Vorschau für die Liste: Anfang der letzten Nachricht des Absenders, ohne Umbrüche. */
+    public static function excerpt(array $ticket, int $length = 180): string
+    {
+        $text = trim((string) ($ticket['last_inbound_body'] ?? '')) !== '' ? (string) $ticket['last_inbound_body'] : (string) ($ticket['message'] ?? '');
+        $text = trim((string) preg_replace('/\s+/u', ' ', $text));
+        if (preg_match('/^.{' . $length . '}(?=.)/us', $text, $match)) {
+            return rtrim($match[0]) . '…';
+        }
+
+        return $text;
     }
 
     /**

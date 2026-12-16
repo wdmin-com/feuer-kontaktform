@@ -135,7 +135,7 @@ final class Feuer_Kontaktform_Support_Routing
     }
 
     /** Notice for the administrators about mail without a department. No message text, no sender address. */
-    public static function unrouted_notice(array $ticket, string $site_name, string $desk_url): array
+    public static function unrouted_notice(array $ticket, string $site_name, string $desk_url, string $preview_hint = ''): array
     {
         $code = (string) ($ticket['ticket_code'] ?? '');
         $subject = trim((string) ($ticket['subject'] ?? '')) !== '' ? (string) $ticket['subject'] : 'E-Mail ohne Betreff';
@@ -144,6 +144,7 @@ final class Feuer_Kontaktform_Support_Routing
             'body' => "Eine E-Mail ohne Abteilungsadresse ist eingegangen und liegt in der Warteschlange „" . self::GENERAL_NAME . "“.\n\n"
                 . 'Anfrage: #' . $code . "\n"
                 . 'Betreff: ' . $subject . "\n\n"
+                . $preview_hint
                 . "Bitte im Ticket-Desk einer Abteilung zuweisen:\n" . $desk_url,
         ];
     }

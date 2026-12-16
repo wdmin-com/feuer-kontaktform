@@ -2,6 +2,22 @@
 
 
 
+## [3.11.0] - 2026-12-16
+
+### Schnellaktionen als Knöpfe
+- Ticket-Desk: „Weitere Aktionen …“ ist kein Auswahlmenü mehr. Archivieren, Spam und Papierkorb sind Knöpfe mit Symbol, in der geöffneten Anfrage und direkt in jeder Zeile der Liste. Rückgängig bleibt wie bisher.
+- Die Liste zeigt die ersten zwei Zeilen der letzten Nachricht des Absenders. „Antworten“ in der Zeile öffnet die Anfrage mit dem Cursor im Antwortfeld.
+- Klassische Ansicht: Auch für mehrere ausgewählte Anfragen gibt es Knöpfe (Spam, Archivieren, Papierkorb, Wiederherstellen) statt „Aktion wählen“ und „Anwenden“.
+- Klassische Ansicht: „Löschen“ heißt jetzt „Papierkorb“, weil die Anfrage dort wiederherstellbar ist.
+
+### Vorschau-Link in Benachrichtigungen
+- E-Mails an Administratoren und Team enthalten einen Link zur Nachricht. Er gilt 3 Tage, funktioniert ohne Anmeldung und darf zum Ansehen weitergegeben werden.
+- Ohne Anmeldung zeigt die Seite Nachricht, Verlauf und Formularangaben, aber keine Kontaktdaten, keine internen Notizen und keine Anhänge zum Öffnen. Anfragen in Spam und Papierkorb sind dann nicht sichtbar.
+- Angemeldet und mit dem Recht „Anfragen beantworten“: antworten, erledigen, archivieren, als Spam markieren, in den Papierkorb legen und wiederherstellen.
+- Gespeichert wird nur ein Hash des Schlüssels (neue Tabelle `feuer_kontaktform_share_links`). Abgelaufene Links werden entfernt, beim Löschen oder Anonymisieren einer Anfrage sofort.
+- „Im Ticket-Desk öffnen“ in der E-Mail zu neuen Anfragen führt jetzt direkt zur Anfrage im Ticket-Desk.
+- Neue Dateien: `class-feuer-kontaktform-support-share-page.php`, `assets/css/fk-share.css`.
+
 ## [3.10.1] - 2026-12-15
 
 ### Abstimmung mit Feuer-Cookie
